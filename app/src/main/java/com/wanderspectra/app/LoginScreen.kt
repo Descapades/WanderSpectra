@@ -500,6 +500,9 @@ fun LoginScreen(
                     ),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SecondaryBlue,
+                        unfocusedTextColor = SecondaryBlue,
+                        cursorColor = PrimaryBlue,
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = PrimaryBlue,
                         focusedContainerColor = CardCream,
@@ -541,6 +544,9 @@ fun LoginScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SecondaryBlue,
+                        unfocusedTextColor = SecondaryBlue,
+                        cursorColor = PrimaryBlue,
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = PrimaryBlue,
                         focusedContainerColor = CardCream,

@@ -120,12 +120,19 @@ fun AppShell(
             android.content.Context.MODE_PRIVATE
         )
     }
+    var safetyCircleSending by remember(caregiverUid) { mutableStateOf(false) }
+    val safetyCircleNotifier = remember(context, caregiverUid) {
+        SafetyCircleEmergencyNotifier(context, caregiverUid)
+    }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
-        if (!isGranted) {
-            // We'll display an error message when permission is denied.
-        }
+        android.widget.Toast.makeText(
+            context,
+            if (isGranted) "SMS permission granted. Tap Notify Safety Circle to continue."
+            else "SMS permission denied. No Safety Circle SMS was requested.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
     }
 
     LaunchedEffect(caregiverUid) {
@@ -459,6 +466,7 @@ fun AppShell(
                                                         selectedChild.preferredName.ifBlank { selectedChild.fullName }
                                                     emergencyStore.edit()
                                                         .putString("incidentId", id)
+                                                        .putBoolean("safetyCircleNotified", false)
                                                         .putString("childId", emergencyChildId)
                                                         .putString("childName", emergencyChildName)
                                                         .apply()
@@ -539,7 +547,59 @@ fun AppShell(
                                     currentDestination = AppDestination.SAFETY_CIRCLE
                                 },
                                 onNotifySafetyCircle = {
-                                    // SMS notification logic will go here.
+                                    when {
+                                        incidentBusy || safetyCircleSending -> {
+                                            android.widget.Toast.makeText(
+                                                context, "Please wait for the current operation to finish.",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        safetyCircleNotified -> {
+                                            currentDestination = AppDestination.SAFETY_CIRCLE
+                                        }
+                                        !SafetyCircleSharingPreferences(context, caregiverUid).isEnabled() -> {
+                                            android.widget.Toast.makeText(
+                                                context, "Enable Share with Safety Circle in Privacy & Permissions before sending.",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                        !SmsHelper.hasSmsPermission(context) -> {
+                                            smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
+                                        }
+                                        else -> {
+                                            val requestedIncidentId = openIncidentId.orEmpty()
+                                            val requestedChildId = emergencyChildId
+                                            val requestedCaregiverId = caregiverUid
+                                            safetyCircleSending = true
+                                            android.widget.Toast.makeText(
+                                                context, "Checking the incident and Safety Circle recipients...",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                            safetyCircleNotifier.notify(
+                                                incidentId = requestedIncidentId,
+                                                childId = requestedChildId,
+                                                isCurrentIncident = {
+                                                    openIncidentId == requestedIncidentId &&
+                                                        emergencyChildId == requestedChildId && !incidentBusy
+                                                },
+                                                onComplete = { result ->
+                                                    safetyCircleSending = false
+                                                    if (FirebaseAuth.getInstance().currentUser?.uid == requestedCaregiverId &&
+                                                        openIncidentId == requestedIncidentId &&
+                                                        emergencyChildId == requestedChildId) {
+                                                        safetyCircleNotified = result.allSent
+                                                        emergencyStore.edit()
+                                                            .putBoolean("safetyCircleNotified", result.allSent)
+                                                            .apply()
+                                                        incidentStatus = result.message
+                                                        android.widget.Toast.makeText(
+                                                            context, result.message, android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
                                 },
                                 onCommunity = {
                                     if (communityAlertIssued) {

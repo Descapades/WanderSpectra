@@ -40,7 +40,16 @@ import androidx.compose.ui.graphics.Color
 fun PrivacyPermissionsContent() {
     var childLocationEnabled by remember { mutableStateOf(false) }
     var caregiverLocationEnabled by remember { mutableStateOf(false) }
-    var safetyCircleEnabled by remember { mutableStateOf(false) }
+    // Restore the signed-in caregiver's saved sharing preference.
+    val sharingContext = androidx.compose.ui.platform.LocalContext.current
+    val sharingCaregiverId = com.google.firebase.auth.FirebaseAuth.getInstance()
+        .currentUser?.uid.orEmpty()
+    val sharingPreferences = remember(sharingContext, sharingCaregiverId) {
+        SafetyCircleSharingPreferences(sharingContext, sharingCaregiverId)
+    }
+    var safetyCircleEnabled by remember(sharingCaregiverId) {
+        mutableStateOf(sharingPreferences.isEnabled())
+    }
     var communityAlertsEnabled by remember { mutableStateOf(false) }
 
     Column(
@@ -130,7 +139,10 @@ fun PrivacyPermissionsContent() {
                     title = "Share with Safety Circle",
                     description = "Allow trusted Safety Circle members to receive information during an active elopement.",
                     checked = safetyCircleEnabled,
-                    onCheckedChange = { safetyCircleEnabled = it }
+                    onCheckedChange = {
+                        safetyCircleEnabled = it
+                        sharingPreferences.setEnabled(it)
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
