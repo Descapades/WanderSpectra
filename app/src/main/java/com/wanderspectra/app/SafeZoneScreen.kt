@@ -357,6 +357,10 @@ fun SafeZoneScreen(
                                     label = "Address:",
                                     value = safeZoneAddresses[zone.id] ?: "Loading address..."
                                 )
+                                ZoneDetail(
+                                    label = "Status:",
+                                    value = scheduleStatus(zone)
+                                )
 
                                 ZoneDetail(
                                     label = "Schedule:",
@@ -545,3 +549,18 @@ fun SafeZoneScreen(
             )
         }
     }
+private fun scheduleStatus(zone: SafeZone): String {
+    if (zone.scheduleAlwaysOn) return "Active now"
+    val dayName = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+        java.util.Calendar.SUNDAY -> "Sun"
+        java.util.Calendar.MONDAY -> "Mon"
+        java.util.Calendar.TUESDAY -> "Tue"
+        java.util.Calendar.WEDNESDAY -> "Wed"
+        java.util.Calendar.THURSDAY -> "Thu"
+        java.util.Calendar.FRIDAY -> "Fri"
+        java.util.Calendar.SATURDAY -> "Sat"
+        else -> ""
+    }
+    if (!zone.scheduleDays.contains(dayName)) return "Outside schedule"
+    return "Active now"
+}

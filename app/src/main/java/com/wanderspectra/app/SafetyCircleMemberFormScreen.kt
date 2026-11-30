@@ -85,7 +85,7 @@ fun SafetyCircleMemberFormScreen(
             .padding(24.dp)
     ) {
         Text(
-            text = "Add Member",
+            text = if (member.memberId.isBlank()) "Add Member" else "Edit Member",
             color = EmergencyRed,
             fontFamily = TanSongbird,
             fontSize = 22.sp,
@@ -93,35 +93,35 @@ fun SafetyCircleMemberFormScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        OnboardingField(
+        SafetyCircleMemberField(
             label = "Member Name",
             placeholder = "Name",
             value = name,
             onValueChange = { name = it }
         )
 
-        OnboardingField(
+        SafetyCircleMemberField(
             label = "Relationship",
             placeholder = "Relationship",
             value = relationship,
             onValueChange = { relationship = it }
         )
 
-        OnboardingField(
+        SafetyCircleMemberField(
             label = "Phone",
             placeholder = "Phone Number",
             value = phone,
             onValueChange = { phone = it }
         )
 
-        OnboardingField(
-            label = "Email",
+        SafetyCircleMemberField(
+            label = "Email (optional)",
             placeholder = "Email Address",
             value = email,
             onValueChange = { email = it }
         )
 
-        OnboardingField(
+        SafetyCircleMemberField(
             label = "Address",
             placeholder = "Street Address",
             value = address,
@@ -276,7 +276,6 @@ fun SafetyCircleMemberFormScreen(
                 color = MaterialTheme.colorScheme.error
             )
         }
-
         saveError?.let { message ->
             Text(
                 text = message,
@@ -352,4 +351,49 @@ fun SafetyCircleMemberFormScreen(
             )
         }
     }
+}
+
+@Composable
+private fun SafetyCircleMemberField(
+    label: String,
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    Text(
+        text = label,
+        color = SecondaryBlue,
+        fontFamily = Salsa,
+        fontSize = 11.sp
+    )
+    Spacer(modifier = Modifier.height(5.dp))
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        textStyle = LocalTextStyle.current.copy(
+            fontFamily = Salsa,
+            color = SecondaryBlue
+        ),
+        placeholder = {
+            Text(
+                text = placeholder,
+                fontFamily = Salsa,
+                fontSize = 12.sp,
+                color = PrimaryBlue
+            )
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(10.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = SecondaryBlue,
+            unfocusedTextColor = SecondaryBlue,
+            cursorColor = PrimaryBlue,
+            focusedBorderColor = PrimaryBlue,
+            unfocusedBorderColor = PrimaryBlue,
+            focusedContainerColor = com.wanderspectra.app.ui.theme.CardCream,
+            unfocusedContainerColor = com.wanderspectra.app.ui.theme.CardCream
+        )
+    )
+    Spacer(modifier = Modifier.height(12.dp))
 }

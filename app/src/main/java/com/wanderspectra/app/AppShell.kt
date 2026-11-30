@@ -54,6 +54,9 @@ import com.wanderspectra.app.ui.theme.ButtonBlue
 import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 
 enum class AppDestination {
     HOME,
@@ -89,11 +92,14 @@ fun AppShell(
     var safetyCircleCanGoBack by remember { mutableStateOf(false) }
     var editingSafeZoneId by remember { mutableStateOf<String?>(null) }
     var openIncidentId by remember { mutableStateOf<String?>(null) }
+    var communityAlertIssued by remember { mutableStateOf(false) }
+    var safetyCircleNotified by remember { mutableStateOf(false) }
+    var pendingCommunityAlertResolutionId by remember { mutableStateOf<String?>(null) }
+    var communityAlertResolutionInProgress by remember { mutableStateOf(false) }
     var incidentStatus by remember { mutableStateOf("") }
     var selectedIncidentReport by remember { mutableStateOf<IncidentRecord?>(null) }
     val context = LocalContext.current
     val caregiverUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-    val emergencyStore = remember(context, caregiverUid) { context.getSharedPreferences("elopement_state_$caregiverUid", android.content.Context.MODE_PRIVATE) }
     var emergencyChildName by remember { mutableStateOf("") }
     var emergencyChildId by remember { mutableStateOf("") }
     var incidentBusy by remember { mutableStateOf(false) }
@@ -105,14 +111,77 @@ fun AppShell(
     val communityAlertRepository = remember { CommunityAlertRepository() }
     val wearableRepository = remember { WearableRepository() }
     val coroutineScope = rememberCoroutineScope()
+    val emergencyStore = remember(
+        context,
+        caregiverUid
+    ) {
+        context.getSharedPreferences(
+            "elopement_state_$caregiverUid",
+            android.content.Context.MODE_PRIVATE
+        )
+    }
+    var safetyCircleSending by remember(caregiverUid) { mutableStateOf(false) }
+    val safetyCircleNotifier = remember(context, caregiverUid) {
+        SafetyCircleEmergencyNotifier(context, caregiverUid)
+    }
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        android.widget.Toast.makeText(
+            context,
+            if (isGranted) "SMS permission granted. Tap Notify Safety Circle to continue."
+            else "SMS permission denied. No Safety Circle SMS was requested.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
 
     LaunchedEffect(caregiverUid) {
         openIncidentId = emergencyStore.getString("incidentId", null)
+        pendingCommunityAlertResolutionId = emergencyStore.getString("pendingCommunityAlertResolutionId", null)
+        communityAlertIssued = emergencyStore.getBoolean("communityAlertIssued", false) && openIncidentId != null
+        safetyCircleNotified = emergencyStore.getBoolean("safetyCircleNotified", false) && openIncidentId != null
         emergencyChildName = emergencyStore.getString("childName", "").orEmpty()
         emergencyChildId = emergencyStore.getString("childId", "").orEmpty()
         if (openIncidentId != null) {
             incidentStatus = "Active incident restored"
             currentDestination = AppDestination.ELOPEMENT_MODE
+        }
+    }
+
+
+
+
+    LaunchedEffect(caregiverUid, pendingCommunityAlertResolutionId) {
+        val alertId = pendingCommunityAlertResolutionId
+            ?: return@LaunchedEffect
+
+        if (communityAlertResolutionInProgress) {
+            return@LaunchedEffect
+        }
+
+        communityAlertResolutionInProgress = true
+
+        try {
+            communityAlertRepository.resolveAlert(alertId)
+
+            emergencyStore.edit()
+                .remove("pendingCommunityAlertResolutionId")
+                .apply()
+
+            pendingCommunityAlertResolutionId = null
+
+            android.util.Log.d(
+                "CommunityAlert",
+                "Pending Community Alert resolved successfully: $alertId"
+            )
+        } catch (error: Exception) {
+            android.util.Log.e(
+                "CommunityAlert",
+                "Pending Community Alert resolution failed: $alertId",
+                error
+            )
+        } finally {
+            communityAlertResolutionInProgress = false
         }
     }
 
@@ -145,8 +214,18 @@ fun AppShell(
                     .padding(start = 24.dp, end = 24.dp, top = 32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Wander", color = EmergencyRed, fontFamily = TanSongbird, fontSize = 22.sp)
-                Text(text = "Spectra", color = PrimaryBlue, fontFamily = TanSongbird, fontSize = 22.sp)
+                Text(
+                    text = "Wander",
+                    color = EmergencyRed,
+                    fontFamily = TanSongbird,
+                    fontSize = 22.sp
+                )
+                Text(
+                    text = "Spectra",
+                    color = PrimaryBlue,
+                    fontFamily = TanSongbird,
+                    fontSize = 22.sp
+                )
                 Image(
                     painter = painterResource(id = R.drawable.wanderspectra_logo),
                     contentDescription = "Open Settings",
@@ -182,7 +261,11 @@ fun AppShell(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(color = BackgroundCream, shape = RoundedCornerShape(12.dp))
-                        .border(width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp))
+                        .border(
+                            width = 1.dp,
+                            color = PrimaryBlue,
+                            shape = RoundedCornerShape(12.dp)
+                        )
                 ) {
                     Box(
                         modifier = Modifier
@@ -192,6 +275,11 @@ fun AppShell(
                         when (currentDestination) {
                             AppDestination.HOME -> HomeContent(
                                 children = childProfiles,
+                                activeElopementChildId = if (openIncidentId != null) {
+                                    emergencyChildId
+                                } else {
+                                    null
+                                },
                                 onChildMissing = { selectedChild ->
                                     child = selectedChild
                                     currentDestination = if (openIncidentId != null) {
@@ -300,6 +388,7 @@ fun AppShell(
                                     communityCanGoBack = canGoBack
                                 }
                             )
+
                             AppDestination.CAREGIVER_ACCOUNT -> CaregiverAccountContent()
                             AppDestination.SAFE_ZONE_SETTINGS -> SafeZoneScreen(
                                 onAddClick = {
@@ -370,16 +459,55 @@ fun AppShell(
                                                 incidentStatus = message
                                                 if (ok && !id.isNullOrBlank()) {
                                                     openIncidentId = id
+                                                    communityAlertIssued = false
+                                                    safetyCircleNotified = false
                                                     emergencyChildId = selectedChild.childId
                                                     emergencyChildName =
                                                         selectedChild.preferredName.ifBlank { selectedChild.fullName }
                                                     emergencyStore.edit()
                                                         .putString("incidentId", id)
+                                                        .putBoolean("safetyCircleNotified", false)
                                                         .putString("childId", emergencyChildId)
                                                         .putString("childName", emergencyChildName)
                                                         .apply()
                                                     currentDestination =
                                                         AppDestination.ELOPEMENT_MODE
+                                                    WearConnectionManager.getWearableForChild(
+                                                        context = context,
+                                                        childId = selectedChild.childId
+                                                    ) { node ->
+                                                        if (node != null) {
+                                                            WearConnectionManager.sendElopementToWearable(
+                                                                context = context,
+                                                                nodeId = node.id,
+                                                                isElopement = true
+                                                            ) { success ->
+                                                                if (success) {
+                                                                    WearConnectionManager.openWatchApp(
+                                                                        context = context,
+                                                                        nodeId = node.id
+                                                                    ) { opened ->
+                                                                        if (!opened) {
+                                                                            android.util.Log.w(
+                                                                                "WearConnection",
+                                                                                "Unable to send Open on Watch request"
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                } else {
+                                                                    android.util.Log.w(
+                                                                        "WearConnection",
+                                                                        "Unable to activate Elopement Mode on wearable"
+                                                                    )
+                                                                }
+                                                            }
+                                                        } else {
+                                                            android.util.Log.w(
+                                                                "WearConnection",
+                                                                "Child's wearable is not currently connected"
+                                                            )
+                                                        }
+                                                    }
                                                     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                                                             context,
                                                             Manifest.permission.POST_NOTIFICATIONS
@@ -408,6 +536,8 @@ fun AppShell(
                                 incidentId = openIncidentId,
                                 childName = emergencyChildName,
                                 childId = emergencyChildId,
+                                communityAlertIssued = communityAlertIssued,
+                                safetyCircleNotified = safetyCircleNotified,
                                 onEmergencyProfile = {
                                     emergencyProfileReturn = AppDestination.ELOPEMENT_MODE
                                     currentDestination = AppDestination.EMERGENCY_PROFILE
@@ -416,220 +546,350 @@ fun AppShell(
                                 onSafetyCircle = {
                                     currentDestination = AppDestination.SAFETY_CIRCLE
                                 },
-                                onCommunity = {
-                                    val incidentId = openIncidentId
-
-                                    if (incidentId.isNullOrBlank()) {
-                                        incidentStatus = "No active incident found."
-                                    } else {
-                                        IncidentRepository().getIncidentsForChild(
-                                            childId = emergencyChildId,
-                                            onSuccess = { incidents ->
-                                                val activeIncident = incidents.firstOrNull {
-                                                    it.incidentId == incidentId &&
-                                                            it.status == "open"
+                                onNotifySafetyCircle = {
+                                    when {
+                                        incidentBusy || safetyCircleSending -> {
+                                            android.widget.Toast.makeText(
+                                                context, "Please wait for the current operation to finish.",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        safetyCircleNotified -> {
+                                            currentDestination = AppDestination.SAFETY_CIRCLE
+                                        }
+                                        !SafetyCircleSharingPreferences(context, caregiverUid).isEnabled() -> {
+                                            android.widget.Toast.makeText(
+                                                context, "Enable Share with Safety Circle in Privacy & Permissions before sending.",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                        !SmsHelper.hasSmsPermission(context) -> {
+                                            smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
+                                        }
+                                        else -> {
+                                            val requestedIncidentId = openIncidentId.orEmpty()
+                                            val requestedChildId = emergencyChildId
+                                            val requestedCaregiverId = caregiverUid
+                                            safetyCircleSending = true
+                                            android.widget.Toast.makeText(
+                                                context, "Checking the incident and Safety Circle recipients...",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                            safetyCircleNotifier.notify(
+                                                incidentId = requestedIncidentId,
+                                                childId = requestedChildId,
+                                                isCurrentIncident = {
+                                                    openIncidentId == requestedIncidentId &&
+                                                        emergencyChildId == requestedChildId && !incidentBusy
+                                                },
+                                                onComplete = { result ->
+                                                    safetyCircleSending = false
+                                                    if (FirebaseAuth.getInstance().currentUser?.uid == requestedCaregiverId &&
+                                                        openIncidentId == requestedIncidentId &&
+                                                        emergencyChildId == requestedChildId) {
+                                                        safetyCircleNotified = result.allSent
+                                                        emergencyStore.edit()
+                                                            .putBoolean("safetyCircleNotified", result.allSent)
+                                                            .apply()
+                                                        incidentStatus = result.message
+                                                        android.widget.Toast.makeText(
+                                                            context, result.message, android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
                                                 }
+                                            )
+                                        }
+                                    }
+                                },
+                                onCommunity = {
+                                    if (communityAlertIssued) {
+                                        previousDestination = AppDestination.ELOPEMENT_MODE
+                                        currentDestination = AppDestination.COMMUNITY
+                                    } else {
+                                        val incidentId = openIncidentId
 
-                                                if (activeIncident == null) {
-                                                    incidentStatus =
-                                                        "Active incident could not be found."
-                                                } else {
-                                                    val latitude = activeIncident.lastKnownLatitude
-                                                    val longitude =
-                                                        activeIncident.lastKnownLongitude
+                                        if (incidentId.isNullOrBlank()) {
+                                            incidentStatus = "No active incident found."
+                                        } else {
+                                            IncidentRepository().getIncidentsForChild(
+                                                childId = emergencyChildId,
+                                                onSuccess = { incidents ->
+                                                    val activeIncident = incidents.firstOrNull {
+                                                        it.incidentId == incidentId &&
+                                                                it.status == "open"
+                                                    }
 
-                                                    if (
-                                                        latitude == null ||
-                                                        longitude == null ||
-                                                        !latitude.isFinite() ||
-                                                        !longitude.isFinite() ||
-                                                        latitude !in -90.0..90.0 ||
-                                                        longitude !in -180.0..180.0 ||
-                                                        (latitude == 0.0 && longitude == 0.0)
-                                                    ) {
+                                                    if (activeIncident == null) {
                                                         incidentStatus =
-                                                            "Last-known wearable location unavailable. Community Alert cannot be published."
+                                                            "Active incident could not be found."
                                                     } else {
-                                                        fun publishCommunityAlert(
-                                                            selectedLatitude: Double,
-                                                            selectedLongitude: Double,
-                                                            selectedTimestamp: Long
+                                                        val latitude =
+                                                            activeIncident.lastKnownLatitude
+                                                        val longitude =
+                                                            activeIncident.lastKnownLongitude
+
+                                                        if (
+                                                            latitude == null ||
+                                                            longitude == null ||
+                                                            !latitude.isFinite() ||
+                                                            !longitude.isFinite() ||
+                                                            latitude !in -90.0..90.0 ||
+                                                            longitude !in -180.0..180.0 ||
+                                                            (latitude == 0.0 && longitude == 0.0)
                                                         ) {
-                                                            coroutineScope.launch {
-                                                                incidentStatus =
-                                                                    "Creating Community Alert..."
-
-                                                                try {
-                                                                    communityAlertRepository.createAlert(
-                                                                        CommunityAlert(
-                                                                            incidentId = incidentId,
-                                                                            caregiverId = caregiverUid,
-                                                                            childId = emergencyChildId,
-                                                                            childName = emergencyChildName,
-                                                                            latitude = selectedLatitude,
-                                                                            longitude = selectedLongitude,
-                                                                            locationTimestamp = selectedTimestamp,
-                                                                            alertRadiusKm = 1.0
-                                                                        )
-                                                                    )
-
+                                                            incidentStatus =
+                                                                "Last-known wearable location unavailable. Community Alert cannot be published."
+                                                        } else {
+                                                            fun publishCommunityAlert(
+                                                                selectedLatitude: Double,
+                                                                selectedLongitude: Double,
+                                                                selectedTimestamp: Long
+                                                            ) {
+                                                                coroutineScope.launch {
                                                                     incidentStatus =
-                                                                        "Community Alert published successfully."
-                                                                    currentDestination =
-                                                                        AppDestination.COMMUNITY
+                                                                        "Creating Community Alert..."
 
-                                                                } catch (error: Exception) {
+                                                                    try {
+                                                                        communityAlertRepository.createAlert(
+                                                                            context = context,
+                                                                            alert = CommunityAlert(
+                                                                                incidentId = incidentId,
+                                                                                caregiverId = caregiverUid,
+                                                                                childId = emergencyChildId,
+                                                                                childName = emergencyChildName,
+                                                                                latitude = selectedLatitude,
+                                                                                longitude = selectedLongitude,
+                                                                                locationTimestamp = selectedTimestamp,
+                                                                                alertRadiusKm = 1.0
+                                                                            )
+                                                                        )
+                                                                        communityAlertIssued = true
+
+                                                                        emergencyStore.edit()
+                                                                            .putBoolean("communityAlertIssued", true)
+                                                                            .apply()
+
+                                                                        incidentStatus =
+                                                                            "Community Alert published successfully."
+                                                                    } catch (error: Exception) {
+                                                                        android.util.Log.e(
+                                                                            "CommunityAlertDebug",
+                                                                            "Community Alert creation failed",
+                                                                            error
+                                                                        )
+
+                                                                        incidentStatus =
+                                                                            error.message
+                                                                                ?: "Unable to publish Community Alert."
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            wearableRepository.getWearable(
+                                                                childId = emergencyChildId,
+                                                                onSuccess = { wearable ->
+                                                                    val wearableLat =
+                                                                        wearable?.latitude
+                                                                    val wearableLng =
+                                                                        wearable?.longitude
+                                                                    val wearableTimestamp =
+                                                                        wearable?.locationTimestamp
+                                                                            ?: 0L
+
+                                                                    val validWearableLocation =
+                                                                        wearableLat != null &&
+                                                                                wearableLng != null &&
+                                                                                wearableLat.isFinite() &&
+                                                                                wearableLng.isFinite() &&
+                                                                                wearableLat in -90.0..90.0 &&
+                                                                                wearableLng in -180.0..180.0 &&
+                                                                                !(wearableLat == 0.0 && wearableLng == 0.0) &&
+                                                                                wearableTimestamp > 0L &&
+                                                                                wearableTimestamp <= System.currentTimeMillis()
+
+                                                                    if (validWearableLocation) {
+                                                                        publishCommunityAlert(
+                                                                            wearableLat,
+                                                                            wearableLng,
+                                                                            wearableTimestamp
+                                                                        )
+                                                                    } else {
+                                                                        publishCommunityAlert(
+                                                                            latitude,
+                                                                            longitude,
+                                                                            0L
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onFailure = { error ->
                                                                     android.util.Log.e(
                                                                         "CommunityAlertDebug",
-                                                                        "Community Alert creation failed",
+                                                                        "Unable to retrieve wearable data; using incident location",
                                                                         error
                                                                     )
 
-                                                                    incidentStatus =
-                                                                        error.message
-                                                                            ?: "Unable to publish Community Alert."
-                                                                }
-                                                            }
-                                                        }
-
-                                                        wearableRepository.getWearable(
-                                                            childId = emergencyChildId,
-                                                            onSuccess = { wearable ->
-                                                                val wearableLat = wearable?.latitude
-                                                                val wearableLng =
-                                                                    wearable?.longitude
-                                                                val wearableTimestamp =
-                                                                    wearable?.locationTimestamp
-                                                                        ?: 0L
-
-                                                                val validWearableLocation =
-                                                                    wearableLat != null &&
-                                                                            wearableLng != null &&
-                                                                            wearableLat.isFinite() &&
-                                                                            wearableLng.isFinite() &&
-                                                                            wearableLat in -90.0..90.0 &&
-                                                                            wearableLng in -180.0..180.0 &&
-                                                                            !(wearableLat == 0.0 && wearableLng == 0.0) &&
-                                                                            wearableTimestamp > 0L &&
-                                                                            wearableTimestamp <= System.currentTimeMillis()
-
-                                                                if (validWearableLocation) {
-                                                                    publishCommunityAlert(
-                                                                        wearableLat,
-                                                                        wearableLng,
-                                                                        wearableTimestamp
-                                                                    )
-                                                                } else {
                                                                     publishCommunityAlert(
                                                                         latitude,
                                                                         longitude,
                                                                         0L
                                                                     )
                                                                 }
-                                                            },
-                                                            onFailure = { error ->
-                                                                android.util.Log.e(
-                                                                    "CommunityAlertDebug",
-                                                                    "Unable to retrieve wearable data; using incident location",
-                                                                    error
-                                                                )
-
-                                                                publishCommunityAlert(
-                                                                    latitude,
-                                                                    longitude,
-                                                                    0L
-                                                                )
-                                                            }
-                                                        )
+                                                            )
+                                                        }
                                                     }
+                                                },
+                                                onFailure = { error ->
+                                                    incidentStatus =
+                                                        error.message
+                                                            ?: "Unable to retrieve active incident."
                                                 }
-                                            },
-                                            onFailure = { error ->
-                                                incidentStatus =
-                                                    error.message
-                                                        ?: "Unable to retrieve active incident."
-                                            }
-                                        )
+                                            )
+                                        }
                                     }
                                 },
                                 isBusy = incidentBusy,
+
                                 onChildSafe = { id ->
                                     if (!incidentBusy && id == openIncidentId) {
                                         incidentBusy = true
+                                        incidentStatus = "Closing incident..."
+
                                         IncidentRepository().closeIncident(id) { ok, message ->
-                                            incidentBusy = false
                                             incidentStatus = message
+
                                             if (ok) {
+                                                val shouldResolveCommunityAlert = communityAlertIssued
+
+                                                if (shouldResolveCommunityAlert) {
+                                                    communityAlertResolutionInProgress = true
+                                                    pendingCommunityAlertResolutionId = id
+                                                    emergencyStore.edit()
+                                                        .putString("pendingCommunityAlertResolutionId", id)
+                                                        .apply()
+                                                }
+
                                                 coroutineScope.launch {
-                                                    try {
-                                                        communityAlertRepository.resolveAlert(id)
-                                                    } catch (error: Exception) {
-                                                        android.util.Log.e(
-                                                            "CommunityAlert",
-                                                            "Unable to resolve Community Alert",
-                                                            error
-                                                        )
+                                                    if (shouldResolveCommunityAlert) {
+                                                        try {
+                                                            communityAlertRepository.resolveAlert(id)
+
+                                                            pendingCommunityAlertResolutionId = null
+                                                            emergencyStore.edit()
+                                                                .remove("pendingCommunityAlertResolutionId")
+                                                                .apply()
+
+                                                        } catch (error: Exception) {
+                                                            android.util.Log.e(
+                                                                "CommunityAlert",
+                                                                "Unable to resolve Community Alert",
+                                                                error
+                                                            )
+                                                            communityAlertResolutionInProgress = false
+                                                            incidentStatus =
+                                                                "Child marked safe, but Community Alert resolution failed."
+                                                            android.widget.Toast.makeText(
+                                                                context,
+                                                                "Child marked safe, but the Community Alert could not be resolved. Please check your connection.",
+                                                                android.widget.Toast.LENGTH_LONG
+                                                            ).show()
+                                                        }
                                                     }
 
-                                                    emergencyStore.edit().clear().apply()
+                                                    emergencyStore.edit()
+                                                        .remove("incidentId")
+                                                        .remove("childId")
+                                                        .remove("childName")
+                                                        .remove("communityAlertIssued")
+                                                        .remove("safetyCircleNotified")
+                                                        .apply()
+
                                                     openIncidentId = null
                                                     emergencyChildId = ""
                                                     emergencyChildName = ""
+                                                    communityAlertIssued = false
+                                                    safetyCircleNotified = false
+                                                    incidentBusy = false
                                                     currentDestination = AppDestination.HOME
                                                 }
+                                            } else {
+                                                incidentBusy = false
                                             }
                                         }
                                     }
                                 },
 
+
                                 )
-                        }
+                            }
                     }
+
+
                     if (
                         currentDestination != AppDestination.HOME &&
                         currentDestination != AppDestination.ELOPEMENT_MODE &&
                         currentDestination != AppDestination.CHILD_MISSING
                     ) {
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                when {
-                                    currentDestination == AppDestination.COMMUNITY &&
-                                            communityCanGoBack &&
-                                            communityBackHandler != null -> {
-                                        communityBackHandler?.invoke()
-                                    }
-
-                                    currentDestination == AppDestination.SAFETY_CIRCLE &&
-                                            safetyCircleCanGoBack &&
-                                            safetyCircleBackHandler != null -> {
-                                        safetyCircleBackHandler?.invoke()
-                                    }
-                                    else -> {
-                                        val destination = previousDestination
-                                        previousDestination = AppDestination.HOME
-                                        currentDestination = destination
-                                    }
-                                }
-                            },
+                        Row(
                             modifier = Modifier
-                                .padding(start = 12.dp, bottom = 0.dp)
-                                .height(36.dp)
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Back",
-                                color = PrimaryBlue,
-                                fontFamily = Salsa,
-                                fontSize = 18.sp
-                            )
+                            if (openIncidentId != null) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        currentDestination = AppDestination.ELOPEMENT_MODE
+                                    },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        text = "Active Elopement",
+                                        color = SecondaryRed,
+                                        fontFamily = Salsa,
+                                        fontSize = 18.sp
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    when {
+                                        currentDestination == AppDestination.COMMUNITY &&
+                                                communityCanGoBack &&
+                                                communityBackHandler != null -> {
+                                            communityBackHandler?.invoke()
+                                        }
+
+                                        currentDestination == AppDestination.SAFETY_CIRCLE &&
+                                                safetyCircleCanGoBack &&
+                                                safetyCircleBackHandler != null -> {
+                                            safetyCircleBackHandler?.invoke()
+                                        }
+
+                                        else -> {
+                                            val destination = previousDestination
+                                            previousDestination = AppDestination.HOME
+                                            currentDestination = destination
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.defaultMinSize(minWidth = 0.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(
+                                    text = "Back",
+                                    color = PrimaryBlue,
+                                    fontFamily = Salsa,
+                                    fontSize = 18.sp
+                                )
+                            }
                         }
                     }
-                }
-            }
 
-            if (openIncidentId != null && currentDestination != AppDestination.ELOPEMENT_MODE) {
-                androidx.compose.material3.TextButton(onClick = {
-                    currentDestination = AppDestination.ELOPEMENT_MODE
-                }) { Text("Return to active Elopement Mode") }
+                }
             }
 
             CaregiverSightingNotifications(

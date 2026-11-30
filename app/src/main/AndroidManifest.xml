@@ -4,8 +4,8 @@
 
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
 
     <application
         android:allowBackup="true"
@@ -77,6 +77,18 @@
                     android:scheme="wear"
                     android:host="*"
                     android:path="/wanderspectra/safezone/reentry" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/wanderspectra/status" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/wanderspectra/battery/low" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/wanderspectra/battery/status" />
             </intent-filter>
         </service>
     </application>

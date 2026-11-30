@@ -8,16 +8,45 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
+import android.content.Context
+import android.location.Geocoder
+import java.util.Locale
 
 class CommunityAlertRepository {
 
     private val db = FirebaseFirestore.getInstance()
     private val alerts = db.collection("communityAlerts")
-    private val publicAlerts = db.collection("publicCommunityAlerts")
     private val publishWorkerUrl =
         "https://wanderspectra-alerts.destin-champlin.workers.dev/publish-community-alert"
+    private val resolvedAlertsWorkerUrl =
+        "https://wanderspectra-alerts.destin-champlin.workers.dev/resolved-community-alerts"
 
-    suspend fun createAlert(alert: CommunityAlert): String {
+
+    private suspend fun getGeneralLocation(
+        context: Context,
+        latitude: Double,
+        longitude: Double
+    ): String = withContext(Dispatchers.IO) {
+        try {
+            @Suppress("DEPRECATION")
+            val address = Geocoder(context, Locale.getDefault())
+                .getFromLocation(latitude, longitude, 1)
+                ?.firstOrNull()
+
+            listOfNotNull(
+                address?.locality?.takeIf { it.isNotBlank() },
+                address?.adminArea?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+
+    suspend fun createAlert(
+        context: Context,
+        alert: CommunityAlert
+    ): String {
         require(alert.incidentId.isNotBlank()) {
             "An incident ID is required."
         }
@@ -63,9 +92,16 @@ class CommunityAlertRepository {
         val document = alerts.document(alert.incidentId)
         val now = com.google.firebase.Timestamp.now()
 
+        val generalLocation = getGeneralLocation(
+            context,
+            alert.latitude!!,
+            alert.longitude!!
+        )
+
         val newAlert = alert.copy(
             id = document.id,
             status = "ACTIVE",
+            lastKnownArea = generalLocation,
             createdAt = now,
             updatedAt = now,
             resolvedAt = null
@@ -127,12 +163,72 @@ class CommunityAlertRepository {
             }
         }
 
-    suspend fun getAlerts(): List<CommunityAlert> {
-        val now = com.google.firebase.Timestamp.now()
-        val twentyFourHoursAgo = now.seconds - (24 * 60 * 60)
 
-        return publicAlerts
-            .whereIn("status", listOf("ACTIVE", "RESOLVED"))
+    private suspend fun getResolvedAlerts(): List<CommunityAlert> =
+        withContext(Dispatchers.IO) {
+            val user = FirebaseAuth.getInstance().currentUser
+                ?: throw IllegalStateException("User is not signed in")
+
+            val token = user.getIdToken(false).await().token
+                ?: throw IllegalStateException("Unable to get Firebase token")
+
+            val connection = URL(resolvedAlertsWorkerUrl)
+                .openConnection() as HttpURLConnection
+
+            try {
+                connection.requestMethod = "GET"
+                connection.setRequestProperty(
+                    "Authorization",
+                    "Bearer $token"
+                )
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+
+                val responseCode = connection.responseCode
+
+                if (responseCode !in 200..299) {
+                    throw IllegalStateException(
+                        "Unable to retrieve resolved alerts ($responseCode)"
+                    )
+                }
+
+                val response = connection.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+
+                val alertsArray = JSONObject(response).getJSONArray("alerts")
+
+                (0 until alertsArray.length()).map { index ->
+                    val alert = alertsArray.getJSONObject(index)
+
+                    CommunityAlert(
+                        id = alert.optString("id"),
+                        incidentId = alert.optString("incidentId"),
+                        childName = alert.optString("childName"),
+                        photoUrl = alert.optString("photoUrl"),
+                        lastKnownArea = alert.optString("lastKnownArea"),
+                        status = "RESOLVED",
+                        createdAt = alert.optString("createdAt")
+                            .takeIf { it.isNotBlank() && it != "null" }
+                            ?.let { com.google.firebase.Timestamp(
+                                java.util.Date.from(java.time.Instant.parse(it))
+                            ) },
+                        resolvedAt = alert.optString("resolvedAt")
+                            .takeIf { it.isNotBlank() && it != "null" }
+                            ?.let { com.google.firebase.Timestamp(
+                                java.util.Date.from(java.time.Instant.parse(it))
+                            ) }
+                    )
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+
+    suspend fun getAlerts(): List<CommunityAlert> {
+        val activeAlerts = alerts
+            .whereEqualTo("status", "ACTIVE")
             .get()
             .await()
             .documents
@@ -140,20 +236,19 @@ class CommunityAlertRepository {
                 document.toObject(CommunityAlert::class.java)
                     ?.copy(id = document.id)
             }
-            .filter { alert ->
-                when (alert.status) {
-                    "ACTIVE" -> true
 
-                    "RESOLVED" -> {
-                        val resolvedAt = alert.resolvedAt
-                        resolvedAt != null &&
-                                resolvedAt.seconds > twentyFourHoursAgo
-                    }
+        val resolvedAlerts = getResolvedAlerts()
 
-                    else -> false
+        return (activeAlerts + resolvedAlerts)
+            .sortedWith(
+                compareBy<CommunityAlert> {
+                    it.status != "ACTIVE"
+                }.thenByDescending {
+                    it.createdAt?.seconds ?: 0L
                 }
-            }
+            )
     }
+
 
     suspend fun resolveAlert(alertId: String) {
         val success = withContext(Dispatchers.IO) {

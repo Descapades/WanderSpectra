@@ -80,8 +80,10 @@ fun ChildWearableCard(
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
     val wearableRepository = remember { WearableRepository() }
+    val context = LocalContext.current
     val childName = child.preferredName
         .ifBlank { child.fullName }
+    val childId = child.childId
 
     LaunchedEffect(child.childId) {
         wearableRepository.getWearable(
@@ -114,19 +116,39 @@ fun ChildWearableCard(
             latitude = latitude,
             longitude = longitude,
             onDisconnectDevice = {
-                isConnected = false
-                showDeviceSelection = false
-                connectedDeviceName = ""
-                batteryLevel = -1
-                latitude = null
-                longitude = null
+                wearableRepository.updateWearableConnection(
+                    childId = child.childId,
+                    connected = false,
+                    onSuccess = {
+                        if (CaregiverNotificationPreferences.isWearableDisconnectedEnabled(context)) {
+                            CaregiverNotificationManager.sendCaregiverNotification(
+                                context = context,
+                                title = "Wearable Disconnected",
+                                message = "$childName's wearable has disconnected."
+                            )
+                        }
+                        isConnected = false
+                        showDeviceSelection = false
+                        connectedDeviceName = ""
+                        batteryLevel = -1
+                        latitude = null
+                        longitude = null
+                    },
+                    onFailure = { exception ->
+                        android.util.Log.e(
+                            "WearableFirestore",
+                            "Failed to disconnect wearable",
+                            exception
+                        )
+                    }
+                )
             }
         )
-
     } else if (showDeviceSelection) {
 
         ConnectWearableScreen(
             childName = childName,
+            childId = childId,
             onDeviceConnected = { deviceId, deviceName, battery, lat, lng ->
 
                 connectedDeviceName = deviceName
@@ -288,6 +310,7 @@ fun WearableNotConnectedScreen(
 @Composable
 fun ConnectWearableScreen(
     childName: String,
+    childId: String,
     onDeviceConnected: (String, String, Int, Double?, Double?) -> Unit
 ) {
     val context = LocalContext.current
@@ -439,7 +462,8 @@ fun ConnectWearableScreen(
                         WearConnectionManager.sendConnectionRequest(
                             context = context,
                             nodeId = node.id,
-                            childName = childName
+                            childName = childName,
+                            childId = childId,
                         ) { connected, battery, lat, lng ->
                             if (connected) {
                                 onDeviceConnected(
