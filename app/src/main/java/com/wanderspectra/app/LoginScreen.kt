@@ -494,7 +494,7 @@ fun LoginScreen(
                             text = "username",
                             fontFamily = Salsa,
                             fontSize = 12.sp,
-                            color = PrimaryBlue
+                            color = SecondaryBlue
                         )
                     },
                     singleLine = true,
@@ -503,6 +503,8 @@ fun LoginScreen(
                     ),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SecondaryBlue,
+                        unfocusedTextColor = SecondaryBlue,
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = PrimaryBlue,
                         focusedContainerColor = CardCream,
@@ -534,7 +536,7 @@ fun LoginScreen(
                             text = "password",
                             fontFamily = Salsa,
                             fontSize = 12.sp,
-                            color = PrimaryBlue
+                            color = SecondaryBlue
                         )
                     },
                     singleLine = true,
@@ -544,6 +546,8 @@ fun LoginScreen(
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = SecondaryBlue,
+                        unfocusedTextColor = SecondaryBlue,
                         focusedBorderColor = PrimaryBlue,
                         unfocusedBorderColor = PrimaryBlue,
                         focusedContainerColor = CardCream,
