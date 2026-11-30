@@ -90,6 +90,29 @@ class CommunityAlertRepository {
         }
 
         val document = alerts.document(alert.incidentId)
+
+        val existingAlert = document.get().await()
+
+        if (existingAlert.exists()) {
+            require(existingAlert.getString("caregiverId") == alert.caregiverId) {
+                "Existing Community Alert belongs to a different caregiver."
+            }
+
+            require(existingAlert.getString("childId") == alert.childId) {
+                "Existing Community Alert belongs to a different child."
+            }
+
+            require(existingAlert.getString("status") == "ACTIVE") {
+                "Existing Community Alert is no longer active."
+            }
+
+            check(publishAlert(document.id)) {
+                "Existing Community Alert could not be verified for public access."
+            }
+
+            return document.id
+        }
+
         val now = com.google.firebase.Timestamp.now()
 
         val generalLocation = getGeneralLocation(
