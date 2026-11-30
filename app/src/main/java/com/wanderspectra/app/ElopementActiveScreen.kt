@@ -171,12 +171,21 @@ fun ElopementActiveContent(
 
             Text(
                 text = if (safetyCircleNotified) {
-                    "✓ Safety Circle Notified"
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = PrimaryBlue)) {
+                            append("Safety Circle Notified   ")
+                        }
+                        withStyle(SpanStyle(color = SafeMint)) {
+                            append("✓ ")
+                        }
+                    }
                 } else {
-                    "Sends the active elopement alert and child profile " +
-                            "to trusted Safety Circle members."
+                    AnnotatedString(
+                        "Sends the active elopement alert and child profile " +
+                                "to trusted Safety Circle members."
+                    )
                 },
-                color = Color(0xFF478AC2),
+                color = PrimaryBlue,
                 fontFamily = Salsa,
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
@@ -279,7 +288,7 @@ fun ElopementActiveContent(
                         "Issue Community Alert"
                     },
                     fontFamily = Salsa,
-                    fontSize = 18.sp
+                    fontSize = 16.sp
                 )
             }
         }

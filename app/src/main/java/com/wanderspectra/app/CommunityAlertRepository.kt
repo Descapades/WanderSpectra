@@ -11,6 +11,7 @@ import org.json.JSONObject
 import android.content.Context
 import android.location.Geocoder
 import java.util.Locale
+import com.google.firebase.firestore.FirebaseFirestoreException
 
 class CommunityAlertRepository {
 
@@ -89,37 +90,15 @@ class CommunityAlertRepository {
             "The incident does not belong to the specified child."
         }
 
-        val document = alerts.document(alert.incidentId)
-
-        val existingAlert = document.get().await()
-
-        if (existingAlert.exists()) {
-            require(existingAlert.getString("caregiverId") == alert.caregiverId) {
-                "Existing Community Alert belongs to a different caregiver."
-            }
-
-            require(existingAlert.getString("childId") == alert.childId) {
-                "Existing Community Alert belongs to a different child."
-            }
-
-            require(existingAlert.getString("status") == "ACTIVE") {
-                "Existing Community Alert is no longer active."
-            }
-
-            check(publishAlert(document.id)) {
-                "Existing Community Alert could not be verified for public access."
-            }
-
-            return document.id
-        }
-
-        val now = com.google.firebase.Timestamp.now()
-
         val generalLocation = getGeneralLocation(
             context,
             alert.latitude!!,
             alert.longitude!!
         )
+
+        val document = alerts.document(alert.incidentId)
+
+        val now = com.google.firebase.Timestamp.now()
 
         val newAlert = alert.copy(
             id = document.id,
@@ -130,7 +109,31 @@ class CommunityAlertRepository {
             resolvedAt = null
         )
 
-        document.set(newAlert).await()
+        db.runTransaction { transaction ->
+            val existingAlert = transaction.get(document)
+
+            if (existingAlert.exists()) {
+                require(existingAlert.getString("caregiverId") == alert.caregiverId) {
+                    "Existing Community Alert belongs to a different caregiver."
+                }
+
+                require(existingAlert.getString("childId") == alert.childId) {
+                    "Existing Community Alert belongs to a different child."
+                }
+
+                require(existingAlert.getString("incidentId") == alert.incidentId) {
+                    "Existing Community Alert belongs to a different incident."
+                }
+
+                require(existingAlert.getString("status") == "ACTIVE") {
+                    "Existing Community Alert is no longer active."
+                }
+            } else {
+                transaction.set(document, newAlert)
+            }
+
+            document.id
+        }.await()
 
         check(publishAlert(document.id)) {
             "Community Alert was saved, but public publishing failed."

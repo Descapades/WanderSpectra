@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import kotlinx.coroutines.tasks.await
 
 enum class AppDestination {
     HOME,
@@ -92,6 +93,7 @@ fun AppShell(
     var safetyCircleCanGoBack by remember { mutableStateOf(false) }
     var editingSafeZoneId by remember { mutableStateOf<String?>(null) }
     var openIncidentId by remember { mutableStateOf<String?>(null) }
+    var publicAlertCreated by remember { mutableStateOf(false) }
     var communityAlertIssued by remember { mutableStateOf(false) }
     var safetyCircleNotified by remember { mutableStateOf(false) }
     var pendingCommunityAlertResolutionId by remember { mutableStateOf<String?>(null) }
@@ -135,9 +137,35 @@ fun AppShell(
         safetyCircleNotified = emergencyStore.getBoolean("safetyCircleNotified", false) && openIncidentId != null
         emergencyChildName = emergencyStore.getString("childName", "").orEmpty()
         emergencyChildId = emergencyStore.getString("childId", "").orEmpty()
+        publicAlertCreated = false
+
         if (openIncidentId != null) {
             incidentStatus = "Active incident restored"
             currentDestination = AppDestination.ELOPEMENT_MODE
+
+            val restoredIncidentId = openIncidentId!!
+
+            try {
+                val alertDocument = com.google.firebase.firestore.FirebaseFirestore
+                    .getInstance()
+                    .collection("communityAlerts")
+                    .document(restoredIncidentId)
+                    .get()
+                    .await()
+
+                publicAlertCreated =
+                    alertDocument.exists() &&
+                            alertDocument.getString("status") == "ACTIVE" &&
+                            alertDocument.getString("incidentId") == restoredIncidentId &&
+                            alertDocument.getString("caregiverId") == caregiverUid
+
+            } catch (error: Exception) {
+                android.util.Log.e(
+                    "PublicAlert",
+                    "Unable to verify restored public alert",
+                    error
+                )
+            }
         }
     }
 
@@ -452,6 +480,7 @@ fun AppShell(
                                                 incidentStatus = message
                                                 if (ok && !id.isNullOrBlank()) {
                                                     openIncidentId = id
+                                                    publicAlertCreated = false
                                                     communityAlertIssued = false
                                                     safetyCircleNotified = false
                                                     emergencyChildId = selectedChild.childId
@@ -462,6 +491,74 @@ fun AppShell(
                                                         .putString("childId", emergencyChildId)
                                                         .putString("childName", emergencyChildName)
                                                         .apply()
+                                                    coroutineScope.launch {
+                                                        incidentStatus = "Preparing public alert..."
+
+                                                        IncidentRepository().getIncidentsForChild(
+                                                            childId = emergencyChildId,
+                                                            onSuccess = { incidents ->
+                                                                val activeIncident = incidents.firstOrNull {
+                                                                    it.incidentId == id && it.status == "open"
+                                                                }
+
+                                                                if (activeIncident == null) {
+                                                                    incidentStatus = "Unable to locate the active incident."
+                                                                } else {
+                                                                    val latitude = activeIncident.lastKnownLatitude
+                                                                    val longitude = activeIncident.lastKnownLongitude
+
+                                                                    if (
+                                                                        latitude == null || longitude == null ||
+                                                                        !latitude.isFinite() || !longitude.isFinite() ||
+                                                                        latitude !in -90.0..90.0 ||
+                                                                        longitude !in -180.0..180.0 ||
+                                                                        (latitude == 0.0 && longitude == 0.0)
+                                                                    ) {
+                                                                        incidentStatus =
+                                                                            "Elopement Mode activated. Public alert is waiting for a valid location."
+                                                                    } else {
+                                                                        coroutineScope.launch {
+                                                                            try {
+                                                                                communityAlertRepository.createAlert(
+                                                                                    context = context,
+                                                                                    alert = CommunityAlert(
+                                                                                        incidentId = id,
+                                                                                        caregiverId = caregiverUid,
+                                                                                        childId = emergencyChildId,
+                                                                                        childName = emergencyChildName,
+                                                                                        latitude = latitude,
+                                                                                        longitude = longitude,
+                                                                                        locationTimestamp = 0L,
+                                                                                        alertRadiusKm = 1.0
+                                                                                    )
+                                                                                )
+
+                                                                                publicAlertCreated = true
+
+                                                                                incidentStatus = "Public alert prepared successfully."
+
+                                                                            } catch (error: Exception) {
+                                                                                android.util.Log.e(
+                                                                                    "PublicAlert",
+                                                                                    "Unable to prepare public alert",
+                                                                                    error
+                                                                                )
+
+                                                                                publicAlertCreated = false
+
+                                                                                incidentStatus =
+                                                                                    "Elopement Mode is active, but public alert preparation failed."
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            },
+                                                            onFailure = { error ->
+                                                                incidentStatus =
+                                                                    error.message ?: "Unable to retrieve the incident location."
+                                                            }
+                                                        )
+                                                    }
                                                     currentDestination =
                                                         AppDestination.ELOPEMENT_MODE
                                                     WearConnectionManager.getWearableForChild(
@@ -539,7 +636,90 @@ fun AppShell(
                                     currentDestination = AppDestination.SAFETY_CIRCLE
                                 },
                                 onNotifySafetyCircle = {
-                                    // SMS notification logic will go here.
+                                    if (safetyCircleNotified) {
+                                        previousDestination = AppDestination.ELOPEMENT_MODE
+                                        currentDestination = AppDestination.SAFETY_CIRCLE
+                                    } else {
+                                        val incidentId = openIncidentId
+
+                                        when {
+                                            incidentId.isNullOrBlank() -> {
+                                                incidentStatus = "No active incident found."
+                                            }
+
+                                            !publicAlertCreated -> {
+                                                incidentStatus = "Public alert is not ready yet."
+                                            }
+
+                                            safetyCircleNotified -> {
+                                                incidentStatus =
+                                                    "Safety Circle has already been notified."
+                                            }
+
+                                            !SmsHelper.hasSmsPermission(context) -> {
+                                                smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
+                                                incidentStatus = "SMS permission is required."
+                                            }
+
+                                            else -> {
+                                                incidentBusy = true
+                                                incidentStatus = "Notifying Safety Circle..."
+
+                                                val alertUrl =
+                                                    "https://wanderspectra-community.pages.dev/?alertId=$incidentId"
+
+                                                val message = """
+                WanderSpectra Emergency Alert:
+                $emergencyChildName has been reported missing.
+
+                View the public alert:
+                $alertUrl
+            """.trimIndent()
+
+                                                SafetyCircleNotificationManager.notifySafetyCircle(
+                                                    context = context,
+                                                    caregiverId = caregiverUid,
+                                                    childId = emergencyChildId,
+                                                    message = message,
+                                                    onComplete = { result ->
+                                                        incidentBusy = false
+
+                                                        if (result.sentCount > 0) {
+                                                            safetyCircleNotified = true
+
+                                                            emergencyStore.edit()
+                                                                .putBoolean(
+                                                                    "safetyCircleNotified",
+                                                                    true
+                                                                )
+                                                                .apply()
+                                                        }
+
+                                                        incidentStatus =
+                                                            "${result.sentCount} SMS sent, " +
+                                                                    "${result.failedCount} failed, " +
+                                                                    "${result.skippedCount} skipped."
+
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            incidentStatus,
+                                                            android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    },
+                                                    onError = { error ->
+                                                        incidentBusy = false
+                                                        incidentStatus = error
+
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            error,
+                                                            android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
                                 },
                                 onCommunity = {
                                     if (communityAlertIssued) {
@@ -698,7 +878,7 @@ fun AppShell(
                                             incidentStatus = message
 
                                             if (ok) {
-                                                val shouldResolveCommunityAlert = communityAlertIssued
+                                                val shouldResolveCommunityAlert = true
 
                                                 if (shouldResolveCommunityAlert) {
                                                     communityAlertResolutionInProgress = true
@@ -746,6 +926,7 @@ fun AppShell(
                                                     openIncidentId = null
                                                     emergencyChildId = ""
                                                     emergencyChildName = ""
+                                                    publicAlertCreated = false
                                                     communityAlertIssued = false
                                                     safetyCircleNotified = false
                                                     incidentBusy = false

@@ -66,6 +66,8 @@ import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 
 @Composable
@@ -279,12 +281,12 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .padding(
                     start = 28.dp,
                     end = 28.dp,
                     top = 95.dp
                 )
-                .fillMaxWidth()
                 .background(
                     color = ButtonYellow,
                     shape = RoundedCornerShape(24.dp)
@@ -316,7 +318,8 @@ fun LoginScreen(
                         end = 20.dp,
                         top = 28.dp,
                         bottom = 28.dp
-                    ),
+                    )
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
 
