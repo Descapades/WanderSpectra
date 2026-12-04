@@ -32,11 +32,12 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import android.location.Location
+import com.google.android.gms.tasks.CancellationTokenSource
 
 @Composable
 fun CommunityContent(
@@ -54,7 +55,70 @@ fun CommunityContent(
     var emergencyProfile by remember { mutableStateOf<ChildProfile?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
+    val distanceOptions = listOf(
+        "All Community Alerts",
+        "Within 100 miles",
+        "Within 50 miles",
+        "Within 25 miles",
+        "Within 10 miles",
+        "Within 5 miles"
+    )
 
+    var selectedDistanceFilter by remember {
+        mutableStateOf(distanceOptions.first())
+    }
+
+    var distanceDropdownExpanded by remember {
+        mutableStateOf(false)
+    }
+    val context = LocalContext.current
+
+    val locationManager = remember(context) {
+        CommunityAlertLocationManager(context)
+    }
+
+    var userLocation by remember {
+        mutableStateOf<LatLng?>(null)
+    }
+
+    var locationError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var isLocationLoading by remember {
+        mutableStateOf(false)
+    }
+
+    DisposableEffect(locationManager) {
+        val cancellationSource = CancellationTokenSource()
+
+        isLocationLoading = false
+        locationError = null
+        userLocation = null
+
+        isLocationLoading = true
+
+            locationManager.getCurrentLocation(
+                requireOptIn = false,
+                cancellationToken = cancellationSource.token,
+                onSuccess = { latitude, longitude ->
+                    if (!cancellationSource.token.isCancellationRequested) {
+                        userLocation = LatLng(latitude, longitude)
+                        isLocationLoading = false
+                    }
+                },
+                onFailure = { error ->
+                    if (!cancellationSource.token.isCancellationRequested) {
+                        locationError = error
+                        isLocationLoading = false
+                    }
+                }
+            )
+
+        onDispose {
+            cancellationSource.cancel()
+        }
+    }
     SideEffect {
         onBackAvailabilityChanged(selectedAlert != null)
 
@@ -85,7 +149,40 @@ fun CommunityContent(
             delay(30_000L)
         }
     }
+    val maximumDistanceMiles = when (selectedDistanceFilter) {
+        "Within 100 miles" -> 100.0
+        "Within 50 miles" -> 50.0
+        "Within 25 miles" -> 25.0
+        "Within 10 miles" -> 10.0
+        "Within 5 miles" -> 5.0
+        else -> null
+    }
 
+    val filteredAlerts = remember(
+        alerts,
+        userLocation,
+        maximumDistanceMiles
+    ) {
+        val location = userLocation
+
+        val alertsWithDistance = alerts.map { alert ->
+            alert.copy(
+                distanceMiles = location?.let {
+                    calculateAlertDistanceMiles(it, alert)
+                }
+            )
+        }
+
+        if (maximumDistanceMiles == null) {
+            alertsWithDistance
+        } else {
+            alertsWithDistance.filter { alert ->
+                alert.distanceMiles?.let {
+                    it <= maximumDistanceMiles
+                } ?: false
+            }
+        }
+    }
     if (selectedAlert != null) {
         val alert = selectedAlert!!
         if (showingEmergencyProfile) {
@@ -252,7 +349,59 @@ fun CommunityContent(
         )
 
         Spacer(modifier = Modifier.height(20.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = { distanceDropdownExpanded = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, PrimaryBlue),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = PrimaryBlue,
+                    containerColor = Color(0xFFF4F1E8)
+                )
+            ) {
+                Text(
+                    text = selectedDistanceFilter,
+                    fontFamily = Salsa,
+                    fontSize = 18.sp,
+                    modifier = Modifier.weight(1f)
+                )
 
+                Text(
+                    text = "▼",
+                    fontSize = 14.sp
+                )
+            }
+
+            DropdownMenu(
+                expanded = distanceDropdownExpanded,
+                onDismissRequest = {
+                    distanceDropdownExpanded = false
+                },
+                modifier = Modifier.fillMaxWidth(0.85f)
+            ) {
+                distanceOptions.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = option,
+                                fontFamily = Salsa,
+                                fontSize = 18.sp,
+                                color = PrimaryBlue
+                            )
+                        },
+                        onClick = {
+                            selectedDistanceFilter = option
+                            distanceDropdownExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
         when {
             isLoading -> {
                 CircularProgressIndicator(color = PrimaryBlue)
@@ -265,16 +414,34 @@ fun CommunityContent(
                 )
             }
 
-            alerts.isEmpty() -> {
+            maximumDistanceMiles != null && isLocationLoading -> {
+                CircularProgressIndicator(color = PrimaryBlue)
+            }
+
+            maximumDistanceMiles != null && locationError != null -> {
+                Text(
+                    text = locationError.orEmpty(),
+                    color = PrimaryBlue,
+                    fontFamily = Salsa,
+                    fontSize = 18.sp
+                )
+            }
+
+            filteredAlerts.isEmpty() -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No Active Alerts",
+                        text = if (maximumDistanceMiles == null) {
+                            "No Community Alerts"
+                        } else {
+                            "No Community Alerts Within ${maximumDistanceMiles.toInt()} Miles"
+                        },
                         color = PrimaryBlue,
                         fontFamily = Salsa,
-                        fontSize = 24.sp
+                        fontSize = 24.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             }
@@ -283,7 +450,7 @@ fun CommunityContent(
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(alerts) { alert ->
+                    items(filteredAlerts, key = { it.id }) { alert ->
                         CommunityAlertCard(
                             alert = alert,
                             onClick = {
@@ -414,18 +581,20 @@ fun CommunityAlertCard(
 
                 val distanceMiles = alert.distanceMiles
 
-                if (distanceMiles != null) {
-                    Text(
-                        text = String.format(
-                            java.util.Locale.US,
+                Text(
+                    text = if (distanceMiles != null) {
+                        String.format(
+                            Locale.US,
                             "%.1f Miles Away",
                             distanceMiles
-                        ),
-                        color = PrimaryBlue,
-                        fontFamily = Salsa,
-                        fontSize = 16.sp
-                    )
-                }
+                        )
+                    } else {
+                        "Distance Unavailable"
+                    },
+                    color = PrimaryBlue,
+                    fontFamily = Salsa,
+                    fontSize = 16.sp
+                )
 
                 Text(
                     text = if (isActive) {
@@ -470,4 +639,39 @@ fun CommunityAlertCard(
             }
         }
     }
+}
+
+private fun calculateAlertDistanceMiles(
+    userLocation: LatLng,
+    alert: CommunityAlert
+): Double? {
+    val latitude = if (alert.status == "RESOLVED") {
+        alert.approximateLatitude
+    } else {
+        alert.latitude
+    } ?: return null
+
+    val longitude = if (alert.status == "RESOLVED") {
+        alert.approximateLongitude
+    } else {
+        alert.longitude
+    } ?: return null
+
+    if (latitude !in -90.0..90.0 ||
+        longitude !in -180.0..180.0
+    ) {
+        return null
+    }
+
+    val results = FloatArray(1)
+
+    Location.distanceBetween(
+        userLocation.latitude,
+        userLocation.longitude,
+        latitude,
+        longitude,
+        results
+    )
+
+    return results[0].toDouble() / 1609.344
 }

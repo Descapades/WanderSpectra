@@ -14,3 +14,11 @@
 .cxx
 local.properties
 .idea/deploymentTargetSelector.xml
+
+# Cloudflare Worker
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*

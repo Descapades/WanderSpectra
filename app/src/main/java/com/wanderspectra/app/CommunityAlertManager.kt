@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationToken
 
 class CommunityAlertLocationManager(
     private val context: Context
@@ -16,10 +17,12 @@ class CommunityAlertLocationManager(
 
     @SuppressLint("MissingPermission")
     fun getCurrentLocation(
+        requireOptIn: Boolean = true,
+        cancellationToken: CancellationToken? = null,
         onSuccess: (Double, Double) -> Unit,
         onFailure: (String) -> Unit
     ) {
-        if (!CommunityAlertPreferences.isOptedIn(context)) {
+        if (requireOptIn && !CommunityAlertPreferences.isOptedIn(context)) {
             onFailure("Community Alert participation is disabled.")
             return
         }
@@ -45,7 +48,7 @@ class CommunityAlertLocationManager(
             Priority.PRIORITY_BALANCED_POWER_ACCURACY
         }
 
-        locationClient.getCurrentLocation(priority, null)
+        locationClient.getCurrentLocation(priority, cancellationToken)
             .addOnSuccessListener { location ->
                 if (location != null) {
                     onSuccess(location.latitude, location.longitude)

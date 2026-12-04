@@ -234,6 +234,10 @@ class CommunityAlertRepository {
                         photoUrl = alert.optString("photoUrl"),
                         lastKnownArea = alert.optString("lastKnownArea"),
                         status = "RESOLVED",
+                        approximateLatitude = alert.optDouble("approximateLatitude")
+                            .takeIf { it.isFinite() && it in -90.0..90.0 },
+                        approximateLongitude = alert.optDouble("approximateLongitude")
+                            .takeIf { it.isFinite() && it in -180.0..180.0 },
                         createdAt = alert.optString("createdAt")
                             .takeIf { it.isNotBlank() && it != "null" }
                             ?.let { com.google.firebase.Timestamp(

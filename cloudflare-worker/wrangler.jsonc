@@ -1,0 +1,27 @@
+{
+	"name": "wanderspectra-alerts",
+	"main": "worker.js",
+	"keep_vars": true,
+	"compatibility_date": "2026-10-13",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "wanderspectra-community-subscribers",
+			"database_id": "7c98a460-8524-4045-a65b-f46bf61d233b"
+		}
+	],
+	"preview_urls": false,
+	"vars": {
+		"VAPID_PUBLIC_KEY": "BJ0Do-besmgNIZs5cTg1pqKlhTqTy2LVElWlzGMBRWeaxaQamhM9i0Kwi8_njySw5aqHqGAozzqv6KibB7CL0AA",
+		"VAPID_SUBJECT": "mailto:destin.champlin@gmail.com"
+	},
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true
+		}
+	}
+}
