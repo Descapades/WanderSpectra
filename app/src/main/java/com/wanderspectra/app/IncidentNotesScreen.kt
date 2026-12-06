@@ -62,23 +62,24 @@ fun IncidentNotesScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
-                .offset(y = (-8).dp),
+                .heightIn(min = 180.dp),
             shape = RoundedCornerShape(12.dp),
             textStyle = TextStyle(
                 fontFamily = Salsa,
                 fontSize = 20.sp,
-                color = PrimaryBlue
+                color = SecondaryBlue
             ),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SecondaryBlue,
+                unfocusedTextColor = SecondaryBlue,
                 focusedContainerColor = CardCream,
                 unfocusedContainerColor = CardCream,
                 focusedBorderColor = PrimaryBlue,
                 unfocusedBorderColor = PrimaryBlue,
                 disabledBorderColor = PrimaryBlue,
                 errorBorderColor = PrimaryBlue,
-                focusedLabelColor = PrimaryBlue,
-                unfocusedLabelColor = PrimaryBlue,
+                focusedLabelColor = SecondaryBlue,
+                unfocusedLabelColor = SecondaryBlue,
                 cursorColor = PrimaryBlue
             )
         )
@@ -94,23 +95,24 @@ fun IncidentNotesScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
-                .offset(y = (-8).dp),
+                .heightIn(min = 180.dp),
             shape = RoundedCornerShape(12.dp),
             textStyle = TextStyle(
                 fontFamily = Salsa,
                 fontSize = 20.sp,
-                color = PrimaryBlue
+                color = SecondaryBlue
             ),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SecondaryBlue,
+                unfocusedTextColor = SecondaryBlue,
                 focusedContainerColor = CardCream,
                 unfocusedContainerColor = CardCream,
                 focusedBorderColor = PrimaryBlue,
                 unfocusedBorderColor = PrimaryBlue,
                 disabledBorderColor = PrimaryBlue,
                 errorBorderColor = PrimaryBlue,
-                focusedLabelColor = PrimaryBlue,
-                unfocusedLabelColor = PrimaryBlue,
+                focusedLabelColor = SecondaryBlue,
+                unfocusedLabelColor = SecondaryBlue,
                 cursorColor = PrimaryBlue
             )
         )
@@ -119,7 +121,7 @@ fun IncidentNotesScreen(
             onClick = { onSave(notes, possibleTrigger) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonRed,
@@ -139,7 +141,7 @@ fun IncidentNotesScreen(
             onClick = onCancel,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,

@@ -82,6 +82,7 @@ fun SafetyCircleMemberFormScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(24.dp)
     ) {
         Text(
@@ -205,7 +206,7 @@ fun SafetyCircleMemberFormScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp),
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
@@ -243,7 +244,7 @@ fun SafetyCircleMemberFormScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
+                        .heightIn(min = 48.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -310,7 +311,7 @@ fun SafetyCircleMemberFormScreen(
                     !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
@@ -335,7 +336,7 @@ fun SafetyCircleMemberFormScreen(
             enabled = !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonRed,
