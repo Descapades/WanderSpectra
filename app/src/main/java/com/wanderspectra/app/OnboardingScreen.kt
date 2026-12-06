@@ -27,6 +27,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -650,7 +653,7 @@ fun OnboardingField(
         text = label,
         color = SecondaryBlue,
         fontFamily = Salsa,
-        fontSize = 11.sp
+        fontSize = 14.sp
     )
 
     Spacer(modifier = Modifier.height(5.dp))
@@ -658,13 +661,14 @@ fun OnboardingField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        textStyle = LocalTextStyle.current.copy(fontFamily = Salsa, color = SecondaryBlue),
         placeholder = {
             Text(
                 text = placeholder,
                 fontFamily = Salsa,
                 fontSize = 12.sp,
-                color = PrimaryBlue
+                color = SecondaryBlue
             )
         },
         singleLine = true,
@@ -679,6 +683,9 @@ fun OnboardingField(
             },
         shape = RoundedCornerShape(10.dp),
         colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = SecondaryBlue,
+            unfocusedTextColor = SecondaryBlue,
+            cursorColor = SecondaryBlue,
             focusedBorderColor = PrimaryBlue,
             unfocusedBorderColor = PrimaryBlue,
             focusedContainerColor = CardCream,

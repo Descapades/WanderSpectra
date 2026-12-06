@@ -23,6 +23,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
@@ -157,6 +159,7 @@ fun SafeScreen(childName: String = "") {
                 .width(200.dp)
                 .height(100.dp)
                 .offset(y = 40.dp)
+                .semantics { contentDescription = greeting }
         ) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = PrimaryBlue.toArgb()
