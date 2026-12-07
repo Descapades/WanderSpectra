@@ -83,6 +83,7 @@ fun AppShell(
     onSignOut: () -> Unit
 ) {
     var showSettingsMenu by remember { mutableStateOf(false) }
+    var helpTopicOpen by remember { mutableStateOf(false) }
     var showChildProfileMenu by remember { mutableStateOf(false) }
     var showIncidentHistoryMenu by remember { mutableStateOf(false) }
     var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
@@ -449,7 +450,9 @@ fun AppShell(
 
                             AppDestination.ALERT_NOTIFICATIONS -> AlertNotificationsContent()
                             AppDestination.PRIVACY_PERMISSIONS -> PrivacyPermissionsContent()
-                            AppDestination.HELP_ABOUT -> HelpAboutContent()
+                            AppDestination.HELP_ABOUT -> HelpAboutContent(
+                                onTopicVisibilityChanged = { helpTopicOpen = it }
+                            )
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
                                 childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
                                     .orEmpty(),
@@ -975,37 +978,39 @@ fun AppShell(
                                 Spacer(modifier = Modifier.weight(1f))
                             }
 
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    when {
-                                        currentDestination == AppDestination.COMMUNITY &&
-                                                communityCanGoBack &&
-                                                communityBackHandler != null -> {
-                                            communityBackHandler?.invoke()
-                                        }
+                            if (currentDestination != AppDestination.HELP_ABOUT || !helpTopicOpen) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        when {
+                                            currentDestination == AppDestination.COMMUNITY &&
+                                                    communityCanGoBack &&
+                                                    communityBackHandler != null -> {
+                                                communityBackHandler?.invoke()
+                                            }
 
-                                        currentDestination == AppDestination.SAFETY_CIRCLE &&
-                                                safetyCircleCanGoBack &&
-                                                safetyCircleBackHandler != null -> {
-                                            safetyCircleBackHandler?.invoke()
-                                        }
+                                            currentDestination == AppDestination.SAFETY_CIRCLE &&
+                                                    safetyCircleCanGoBack &&
+                                                    safetyCircleBackHandler != null -> {
+                                                safetyCircleBackHandler?.invoke()
+                                            }
 
-                                        else -> {
-                                            val destination = previousDestination
-                                            previousDestination = AppDestination.HOME
-                                            currentDestination = destination
+                                            else -> {
+                                                val destination = previousDestination
+                                                previousDestination = AppDestination.HOME
+                                                currentDestination = destination
+                                            }
                                         }
-                                    }
-                                },
-                                modifier = Modifier.defaultMinSize(minWidth = 0.dp),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text(
-                                    text = "Back",
-                                    color = PrimaryBlue,
-                                    fontFamily = Salsa,
-                                    fontSize = 18.sp
-                                )
+                                    },
+                                    modifier = Modifier.defaultMinSize(minWidth = 0.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        text = "Back",
+                                        color = PrimaryBlue,
+                                        fontFamily = Salsa,
+                                        fontSize = 18.sp
+                                    )
+                                }
                             }
                         }
                     }

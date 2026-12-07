@@ -1,5 +1,9 @@
 package com.wanderspectra.app
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,8 +46,27 @@ import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
 
 @Composable
-fun HelpAboutContent() {
+fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var aboutExpanded by rememberSaveable { mutableStateOf(true) }
+    var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
+    val indexScroll = rememberScrollState()
+    val selectedTopic = helpTopics.firstOrNull { it.id == selectedTopicId }
+    SideEffect { onTopicVisibilityChanged(selectedTopic != null) }
+    DisposableEffect(Unit) {
+        onDispose { onTopicVisibilityChanged(false) }
+    }
+    BackHandler(enabled = selectedTopic != null) { selectedTopicId = null }
+    if (selectedTopic != null) {
+        key(selectedTopic.id) {
+            HelpTopicPage(
+                selectedTopic,
+                onBack = { selectedTopicId = null },
+                onOpenTopic = { selectedTopicId = it }
+            )
+        }
+        return
+    }
     val context = LocalContext.current
     val version = remember(context) {
         // Read the installed package so this stays correct for future builds.
@@ -48,10 +77,28 @@ fun HelpAboutContent() {
         }.getOrDefault("Version information unavailable")
     }
 
+    val matchingTopics = remember(searchQuery) {
+        val words = searchQuery.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        helpTopics.filter { topic ->
+            val searchableText = buildString {
+                append(topic.title).append(' ')
+                append(topic.introduction).append(' ')
+                topic.sections.forEach { section ->
+                    append(section.title).append(' ')
+                    section.steps.forEach { append(it).append(' ') }
+                }
+                append(topic.expectedResult).append(' ').append(topic.ifNeeded)
+            }
+            words.all { searchableText.contains(it, ignoreCase = true) }
+        }
+    }
+    val howToMatches = matchingTopics.filterNot { it.troubleshooting }
+    val troubleshootingMatches = matchingTopics.filter { it.troubleshooting }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(indexScroll)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -62,6 +109,65 @@ fun HelpAboutContent() {
             fontSize = 22.sp,
             modifier = Modifier.semantics { heading() }
         )
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search help topics", fontFamily = Salsa) },
+            placeholder = { Text("Try alerts, profiles or notes", fontFamily = Salsa) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Salsa, fontSize = 16.sp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SecondaryBlue,
+                unfocusedTextColor = SecondaryBlue,
+                cursorColor = SecondaryBlue,
+                focusedBorderColor = SecondaryBlue,
+                unfocusedBorderColor = SecondaryBlue,
+                focusedLabelColor = SecondaryBlue,
+                unfocusedLabelColor = SecondaryBlue,
+                focusedPlaceholderColor = SecondaryBlue,
+                unfocusedPlaceholderColor = SecondaryBlue
+            ),
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    TextButton(onClick = { searchQuery = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Clear", color = SecondaryBlue, fontFamily = Salsa)
+                    }
+                }
+            }
+        )
+        if (searchQuery.isNotBlank()) {
+            HelpAboutText(if (matchingTopics.isEmpty())
+                "No matching topics. Try another word or clear the search."
+            else "${matchingTopics.size} matching ${if (matchingTopics.size == 1) "topic" else "topics"}")
+        }
+        if (howToMatches.isNotEmpty()) {
+        HelpAboutCard {
+            HelpAboutHeading("How to use WanderSpectra")
+            HelpAboutText("Choose a topic for step-by-step help. These pages explain the app without changing your saved information.")
+            howToMatches.forEach { topic ->
+                TextButton(
+                    onClick = { selectedTopicId = topic.id },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(topic.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                }
+            }
+        }
+        }
+        if (troubleshootingMatches.isNotEmpty()) {
+        HelpAboutCard {
+            HelpAboutHeading("Troubleshooting")
+            troubleshootingMatches.forEach { topic ->
+                TextButton(
+                    onClick = { selectedTopicId = topic.id },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(topic.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                }
+            }
+        }
+        }
         HelpAboutCard {
             TextButton(
                 onClick = { aboutExpanded = !aboutExpanded },
@@ -74,6 +180,8 @@ fun HelpAboutContent() {
             ) {
                 Text(
                     text = if (aboutExpanded) "About WanderSpectra — hide" else "About WanderSpectra — show",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Start,
                     color = SecondaryBlue,
                     fontFamily = Salsa,
                     fontSize = 18.sp
@@ -138,4 +246,70 @@ private fun HelpAboutText(text: String) {
         fontSize = 16.sp,
         lineHeight = 24.sp
     )
+}
+
+
+@Composable
+private fun HelpTopicPage(topic: HelpTopic, onBack: () -> Unit, onOpenTopic: (String) -> Unit) {
+    val context = LocalContext.current
+    var settingsError by remember { mutableStateOf<String?>(null) }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Back to Help & About", color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+        }
+        HelpAboutHeading(topic.title)
+        HelpAboutText(topic.introduction)
+        topic.sections.forEach { section ->
+            HelpAboutCard {
+                HelpAboutHeading(section.title)
+                section.steps.forEachIndexed { index, step ->
+                    HelpAboutText("${index + 1}. $step")
+                }
+            }
+        }
+        HelpAboutCard {
+            HelpAboutHeading("What to expect")
+            HelpAboutText(topic.expectedResult)
+            HelpAboutHeading("If you need help")
+            HelpAboutText(topic.ifNeeded)
+        }
+        if (topic.showAppSettings) {
+            TextButton(
+                onClick = {
+                    settingsError = null
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure {
+                        settingsError = "Unable to open Android app settings. Open Settings on your phone, then Apps and WanderSpectra."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text("Open Android app settings", color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+            }
+            settingsError?.let { HelpAboutText(it) }
+        }
+        if (topic.relatedIds.isNotEmpty()) {
+            HelpAboutCard {
+                HelpAboutHeading("Related help")
+                topic.relatedIds.forEach { id ->
+                    helpTopics.firstOrNull { it.id == id }?.let { related ->
+                        TextButton(
+                            onClick = { onOpenTopic(related.id) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text(related.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
