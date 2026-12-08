@@ -57,6 +57,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.IconButton
 
 enum class AppDestination {
     HOME,
@@ -223,28 +225,44 @@ fun AppShell(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 32.dp),
+                    .padding(start = 28.dp, end = 16.dp, top = 32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Wander",
                     color = EmergencyRed,
                     fontFamily = TanSongbird,
-                    fontSize = 22.sp
+                    fontSize = 20.sp
                 )
                 Text(
                     text = "Spectra",
                     color = PrimaryBlue,
                     fontFamily = TanSongbird,
-                    fontSize = 22.sp
+                    fontSize = 20.sp
                 )
                 Image(
                     painter = painterResource(id = R.drawable.wanderspectra_logo),
-                    contentDescription = "Open Settings",
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clickable { showSettingsMenu = !showSettingsMenu }
+                    contentDescription = "WanderSpectra Logo",
+                    modifier = Modifier.size(50.dp)
                 )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                IconButton(
+                    modifier = Modifier.size(48.dp),
+                    onClick = {
+                        showSettingsMenu = !showSettingsMenu
+                        showChildProfileMenu = false
+                        showIncidentHistoryMenu = false
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Open Settings",
+                        tint = PrimaryBlue,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
 
             Box(
