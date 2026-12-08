@@ -8,7 +8,8 @@ object SafetyCircleNotificationManager {
         val sentCount: Int,
         val failedCount: Int,
         val skippedCount: Int,
-        val errors: List<String>
+        val errors: List<String>,
+        val notifiedPhoneNumbers: Set<String> = emptySet()
     )
 
     fun notifySafetyCircle(
@@ -120,6 +121,71 @@ object SafetyCircleNotificationManager {
         )
     }
 
+    fun notifyFoundSafe(
+        context: Context,
+        phoneNumbers: Set<String>,
+        childName: String,
+        onComplete: (NotificationResult) -> Unit
+    ) {
+        val recipients = phoneNumbers.filter { it.isNotBlank() }
+
+        if (recipients.isEmpty()) {
+            onComplete(
+                NotificationResult(
+                    sentCount = 0,
+                    failedCount = 0,
+                    skippedCount = 0,
+                    errors = emptyList()
+                )
+            )
+            return
+        }
+
+        val message = """
+        WanderSpectra - Child Found Safe:
+        $childName has been found safe.
+
+        Thank you for your help and support.
+    """.trimIndent()
+
+        var sentCount = 0
+        var failedCount = 0
+        var remainingMessages = recipients.size
+        val errors = mutableListOf<String>()
+
+        fun completeMessage() {
+            remainingMessages--
+
+            if (remainingMessages == 0) {
+                onComplete(
+                    NotificationResult(
+                        sentCount = sentCount,
+                        failedCount = failedCount,
+                        skippedCount = 0,
+                        errors = errors.toList()
+                    )
+                )
+            }
+        }
+
+        recipients.forEach { phoneNumber ->
+            SmsHelper.sendSms(
+                context = context,
+                phoneNumber = phoneNumber,
+                message = message,
+                onSuccess = {
+                    sentCount++
+                    completeMessage()
+                },
+                onFailure = { error ->
+                    failedCount++
+                    errors.add(error)
+                    completeMessage()
+                }
+            )
+        }
+    }
+
     private fun sendNotifications(
         context: Context,
         members: List<SafetyCircleMember>,
@@ -144,6 +210,7 @@ object SafetyCircleNotificationManager {
         var failedCount = 0
         var remainingMessages = members.size
         val errors = initialErrors.toMutableList()
+        val notifiedPhoneNumbers = mutableSetOf<String>()
 
         members.forEach { member ->
             SmsHelper.sendSms(
@@ -152,6 +219,7 @@ object SafetyCircleNotificationManager {
                 message = message,
                 onSuccess = {
                     sentCount++
+                    notifiedPhoneNumbers.add(member.phone)
                     remainingMessages--
 
                     if (remainingMessages == 0) {
@@ -160,7 +228,8 @@ object SafetyCircleNotificationManager {
                                 sentCount = sentCount,
                                 failedCount = failedCount,
                                 skippedCount = skippedCount,
-                                errors = errors.toList()
+                                errors = errors.toList(),
+                                notifiedPhoneNumbers = notifiedPhoneNumbers.toSet()
                             )
                         )
                     }
@@ -176,7 +245,8 @@ object SafetyCircleNotificationManager {
                                 sentCount = sentCount,
                                 failedCount = failedCount,
                                 skippedCount = skippedCount,
-                                errors = errors.toList()
+                                errors = errors.toList(),
+                                notifiedPhoneNumbers = notifiedPhoneNumbers.toSet()
                             )
                         )
                     }

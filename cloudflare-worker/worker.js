@@ -166,7 +166,9 @@ function getEligibleParticipants(
     return distanceKm <= radiusKm;
   });
 }
-async function sendCommunityAlertNotification(env, fcmToken, alertId) {
+async function sendCommunityAlertNotification(
+    env, fcmToken, alertId, foundSafe = false
+) {
   const accessToken = await getFirebaseAccessToken(env);
   const response = await fetch(
     "https://fcm.googleapis.com/v1/projects/wanderspectra-72e32/messages:send",
@@ -180,8 +182,10 @@ async function sendCommunityAlertNotification(env, fcmToken, alertId) {
         message: {
           token: fcmToken,
           data: {
-            type: "COMMUNITY_ALERT",
-            alertId: alertId
+              type: foundSafe
+                  ? "COMMUNITY_ALERT_RESOLVED"
+                  : "COMMUNITY_ALERT",
+              alertId: alertId
           }
         }
       })
@@ -538,7 +542,9 @@ async function distributeBrowserCommunityAlert(
     return result;
 }
 
-async function sendCommunityWebPush(env, alertId, subscription) {
+async function sendCommunityWebPush(
+    env, alertId, subscription, foundSafe = false
+) {
     const vapid = {
         subject: env.VAPID_SUBJECT,
         publicKey: env.VAPID_PUBLIC_KEY,
@@ -554,9 +560,15 @@ async function sendCommunityWebPush(env, alertId, subscription) {
     };
    const message = {
        data: JSON.stringify({
-           title: "WanderSpectra Community Alert",
-           body: "A child has been reported missing near your location. Tap to view the Community Alert.",
-           type: "COMMUNITY_ALERT",
+           title: foundSafe
+               ? "WanderSpectra - Child Found Safe"
+               : "WanderSpectra Community Alert",
+           body: foundSafe
+               ? "The child previously reported missing has been found safe. Thank you for helping keep our community safe."
+               : "A child has been reported missing near your location. Tap to view the Community Alert.",
+           type: foundSafe
+               ? "COMMUNITY_ALERT_RESOLVED"
+               : "COMMUNITY_ALERT",
            alertId: alertId,
            url: "/?alertId=" + encodeURIComponent(alertId)
        }),
@@ -702,6 +714,275 @@ async function getEligibleBrowserSubscribers(
 
         return distanceKm <= radiusKm;
     });
+}
+async function claimFoundSafeDelivery(
+    env, alertId, recipientId, channel
+) {
+    const result = await env.DB.prepare(`
+        INSERT INTO found_safe_deliveries (
+            alert_id,
+            recipient_id,
+            channel,
+            status
+        )
+        VALUES (?, ?, ?, 'PENDING')
+        ON CONFLICT (alert_id, recipient_id, channel)
+        DO NOTHING
+    `).bind(alertId, recipientId, channel).run();
+
+    return result.meta.changes === 1;
+}
+
+async function updateFoundSafeDeliveryStatus(
+    env, alertId, recipientId, channel, status
+) {
+    if (!["SENT", "FAILED"].includes(status)) {
+        throw new Error("Invalid Found Safe delivery status");
+    }
+
+    await env.DB.prepare(`
+        UPDATE found_safe_deliveries
+        SET status = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE alert_id = ?
+            AND recipient_id = ?
+            AND channel = ?
+            AND status = 'PENDING'
+    `).bind(
+        status,
+        alertId,
+        recipientId,
+        channel
+    ).run();
+}
+
+async function getFoundSafeBrowserRecipients(env, alertId) {
+    const result = await env.DB.prepare(`
+        SELECT
+            s.id,
+            s.endpoint,
+            s.p256dh,
+            s.auth
+        FROM web_push_deliveries AS d
+        INNER JOIN browser_subscriptions AS s
+            ON d.subscription_id = s.id
+        WHERE d.alert_id = ?
+            AND d.status = 'SENT'
+            AND s.opted_in = 1
+    `).bind(alertId).all();
+
+    return result.results || [];
+}
+
+async function getFoundSafeAndroidRecipients(env, alertId) {
+    const result = await env.DB.prepare(`
+        SELECT participant_id
+        FROM android_push_deliveries
+        WHERE alert_id = ?
+            AND status = 'SENT'
+    `).bind(alertId).all();
+
+    const recipientIds = new Set(
+        (result.results || []).map(row => row.participant_id)
+    );
+
+    if (recipientIds.size === 0) {
+        return [];
+    }
+
+    const participants = await getCommunityAlertParticipants(env);
+
+    return participants.filter(participant => {
+        const participantId = participant.name?.split("/").pop();
+        const fields = participant.fields || {};
+
+        return recipientIds.has(participantId) &&
+            fields.optedIn?.booleanValue === true &&
+            Boolean(fields.fcmToken?.stringValue);
+    });
+}
+
+async function distributeBrowserFoundSafe(env, alertId, dryRun = true) {
+    const recipients = await getFoundSafeBrowserRecipients(env, alertId);
+
+    const result = {
+        eligibleRecipients: recipients.length,
+        notificationsSent: 0,
+        notificationsFailed: 0,
+        duplicatesSkipped: 0,
+        optedOutSkipped: 0
+    };
+
+    if (dryRun) {
+        return result;
+    }
+
+    for (const recipient of recipients) {
+        const currentSubscription = await env.DB.prepare(`
+            SELECT id, endpoint, p256dh, auth
+            FROM browser_subscriptions
+            WHERE id = ?
+                AND opted_in = 1
+        `).bind(recipient.id).first();
+
+        if (!currentSubscription) {
+            result.optedOutSkipped++;
+            continue;
+        }
+
+        const claimed = await claimFoundSafeDelivery(
+            env, alertId, recipient.id, "BROWSER"
+        );
+
+        if (!claimed) {
+            result.duplicatesSkipped++;
+            continue;
+        }
+
+        let deliveryStatus = "FAILED";
+
+        try {
+            await sendCommunityWebPush(
+                env, alertId, currentSubscription, true
+            );
+
+            deliveryStatus = "SENT";
+            result.notificationsSent++;
+        } catch (error) {
+            result.notificationsFailed++;
+
+            console.error(
+                "Browser Found Safe notification failed:",
+                error.message
+            );
+        }
+
+        await updateFoundSafeDeliveryStatus(
+            env,
+            alertId,
+            recipient.id,
+            "BROWSER",
+            deliveryStatus
+        );
+    }
+
+    return result;
+}
+
+async function distributeAndroidFoundSafe(env, alertId, dryRun = true) {
+    const recipients = await getFoundSafeAndroidRecipients(env, alertId);
+
+    const result = {
+        eligibleRecipients: recipients.length,
+        notificationsSent: 0,
+        notificationsFailed: 0,
+        duplicatesSkipped: 0,
+        optedOutSkipped: 0
+    };
+
+    if (dryRun) {
+        return result;
+    }
+
+    for (const recipient of recipients) {
+        const participantId = recipient.name?.split("/").pop();
+
+        const currentParticipants =
+            await getCommunityAlertParticipants(env);
+
+        const currentParticipant = currentParticipants.find(
+            participant => participant.name === recipient.name
+        );
+
+        const fields = currentParticipant?.fields || {};
+        const token = fields.fcmToken?.stringValue;
+
+        if (fields.optedIn?.booleanValue !== true || !token) {
+            result.optedOutSkipped++;
+            continue;
+        }
+
+        const claimed = await claimFoundSafeDelivery(
+            env, alertId, participantId, "ANDROID"
+        );
+
+        if (!claimed) {
+            result.duplicatesSkipped++;
+            continue;
+        }
+
+        let deliveryStatus = "FAILED";
+
+        try {
+            await sendCommunityAlertNotification(
+                env, token, alertId, true
+            );
+
+            deliveryStatus = "SENT";
+            result.notificationsSent++;
+        } catch (error) {
+            result.notificationsFailed++;
+
+            console.error(
+                "Android Found Safe notification failed:",
+                error.message
+            );
+        }
+
+        await updateFoundSafeDeliveryStatus(
+            env,
+            alertId,
+            participantId,
+            "ANDROID",
+            deliveryStatus
+        );
+    }
+
+    return result;
+}
+
+async function distributeFoundSafeNotifications(
+    env, alertId, dryRun = true
+) {
+    let browserDistribution;
+    let androidDistribution;
+
+    try {
+        browserDistribution = await distributeBrowserFoundSafe(
+            env, alertId, dryRun
+        );
+    } catch (error) {
+        console.error(
+            "Browser Found Safe distribution failed:",
+            error.message
+        );
+
+        browserDistribution = { failed: true };
+    }
+
+    try {
+        androidDistribution = await distributeAndroidFoundSafe(
+            env, alertId, dryRun
+        );
+    } catch (error) {
+        console.error(
+            "Android Found Safe distribution failed:",
+            error.message
+        );
+
+        androidDistribution = { failed: true };
+    }
+
+    const result = {
+        alertId,
+        dryRun,
+        browserDistribution,
+        androidDistribution
+    };
+
+    console.log("Found Safe distribution results:", result);
+
+    return result;
 }
 
 async function claimAndroidPushDelivery(env, alertId, participantId) {
@@ -2234,14 +2515,14 @@ if (
         { status: 403 }
       );
     }
-    if (alertFields.status?.stringValue === "RESOLVED") {
-      return Response.json({
-        success: true,
-        alertId,
-        status: "RESOLVED",
-        alreadyResolved: true
-      });
-    }
+   if (alertFields.status?.stringValue === "RESOLVED") {
+       return Response.json({
+           success: true,
+           alertId,
+           status: "RESOLVED",
+           alreadyResolved: true
+       });
+   }
     if (alertFields.status?.stringValue !== "ACTIVE") {
       return Response.json(
         { error: "Community Alert is not active" },
@@ -2287,10 +2568,16 @@ if (
         { status: 500 }
       );
     }
+    const foundSafeDistribution =
+        await distributeFoundSafeNotifications(
+            env, alertId, false
+        );
+
     return Response.json({
-      success: true,
-      alertId,
-      status: "RESOLVED"
+        success: true,
+        alertId,
+        status: "RESOLVED",
+        foundSafeDistribution
     });
   } catch (error) {
     console.error("Community Alert resolution failed:", error);

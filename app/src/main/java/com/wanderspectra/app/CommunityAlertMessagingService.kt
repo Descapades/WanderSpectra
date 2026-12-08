@@ -24,11 +24,14 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
 
         when (message.data["type"]) {
-            "COMMUNITY_ALERT" -> {
+            "COMMUNITY_ALERT", "COMMUNITY_ALERT_RESOLVED" -> {
                 val alertId = message.data["alertId"] ?: return
                 if (alertId.isBlank()) return
 
-                showCommunityAlertNotification(alertId)
+                val foundSafe =
+                    message.data["type"] == "COMMUNITY_ALERT_RESOLVED"
+
+                showCommunityAlertNotification(alertId, foundSafe)
             }
 
 
@@ -61,7 +64,10 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
 
 
 
-    private fun showCommunityAlertNotification(alertId: String) {
+    private fun showCommunityAlertNotification(
+        alertId: String,
+        foundSafe: Boolean
+    ) {
         val manager = getSystemService(
             NOTIFICATION_SERVICE
         ) as NotificationManager
@@ -107,9 +113,15 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("WanderSpectra Community Alert")
+            .setContentTitle(
+                if (foundSafe) "WanderSpectra - Child Found Safe"
+                else "WanderSpectra Community Alert"
+            )
             .setContentText(
-                "A missing child alert has been issued in your area."
+                if (foundSafe)
+                    "The child previously reported missing has been found safe. Thank you for helping keep our community safe."
+                else
+                    "A missing child alert has been issued in your area."
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

@@ -10,9 +10,11 @@ self.addEventListener('push', event => {
         console.error('Invalid push notification payload:', error);
     }
 
-    const title = data.type === 'TEST_NOTIFICATION'
-        ? 'WanderSpectra Test'
-        : 'WanderSpectra Community Alert';
+   const title = data.type === 'TEST_NOTIFICATION'
+       ? 'WanderSpectra Test'
+       : data.type === 'COMMUNITY_ALERT_RESOLVED'
+           ? 'WanderSpectra - Child Found Safe'
+           : 'WanderSpectra Community Alert';
 
     const options = {
         body: data.body || 'A new community safety alert is available.',

@@ -652,11 +652,11 @@ fun AppShell(
 
                                                         if (result.sentCount > 0) {
                                                             safetyCircleNotified = true
-
                                                             emergencyStore.edit()
-                                                                .putBoolean(
-                                                                    "safetyCircleNotified",
-                                                                    true
+                                                                .putBoolean("safetyCircleNotified", true)
+                                                                .putStringSet(
+                                                                    "safetyCircleRecipients_$incidentId",
+                                                                    result.notifiedPhoneNumbers
                                                                 )
                                                                 .apply()
                                                         }
@@ -771,6 +771,37 @@ fun AppShell(
                                             incidentStatus = message
 
                                             if (ok) {
+                                                ElopementNotifier.showFoundSafe(
+                                                    context,
+                                                    emergencyChildName
+                                                )
+
+                                                val recipientKey = "safetyCircleRecipients_$id"
+
+                                                val notifiedRecipients = emergencyStore
+                                                    .getStringSet(recipientKey, emptySet())
+                                                    .orEmpty()
+                                                    .toSet()
+
+                                                if (notifiedRecipients.isNotEmpty()) {
+                                                    emergencyStore.edit()
+                                                        .remove(recipientKey)
+                                                        .apply()
+
+                                                    SafetyCircleNotificationManager.notifyFoundSafe(
+                                                        context = context,
+                                                        phoneNumbers = notifiedRecipients,
+                                                        childName = emergencyChildName,
+                                                        onComplete = { result ->
+                                                            android.widget.Toast.makeText(
+                                                                context,
+                                                                "Found Safe SMS: ${result.sentCount} sent, " +
+                                                                        "${result.failedCount} failed.",
+                                                                android.widget.Toast.LENGTH_LONG
+                                                            ).show()
+                                                        }
+                                                    )
+                                                }
                                                 communityAlertResolutionInProgress = true
                                                 pendingCommunityAlertResolutionId = id
 
