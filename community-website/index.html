@@ -1,0 +1,1523 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Community Alert | WanderSpectra</title>
+    <style>
+        @font-face{font-family:Songbird;src:url('/assets/tan-songbird.ttf') format('truetype');font-display:swap}
+        @font-face{font-family:Salsa;src:url('/assets/salsa.ttf') format('truetype');font-display:swap}
+        :root{--cream:#eee9d4;--yellow:#ffe5a0;--blue:#488ac1;--dark:#1d507b;--red:#c74d62;--outline:#4d92c8;--inner:#eeece3}
+        *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--dark);font-family:Salsa,Arial,sans-serif}
+        header{max-width:660px;margin:auto;display:flex;align-items:center;justify-content:center;gap:8px;padding:24px 12px 12px}header .wordmark{font-family:Songbird,serif;font-size:clamp(30px,7.2vw,60px);line-height:1.1;letter-spacing:-1px;white-space:nowrap}header .red{color:var(--red)}header .blue{color:var(--blue)}header img{width:clamp(33px,7vw,58px);height:auto;object-fit:contain}
+        main{max-width:600px;margin:0 auto;padding:0 14px 40px}.frame{background:var(--yellow);border:1.5px solid var(--outline);border-radius:18px;padding:18px}.middle{background:#f3edd7;border:1.5px solid var(--outline);border-radius:17px;padding:16px;min-height:420px;display:flex;flex-direction:column}.panel{background:var(--inner);border:1.5px solid var(--outline);border-radius:17px;padding:clamp(18px,4vw,28px);text-align:center}
+        .headline{font-family:Songbird,serif;color:var(--red);font-size:clamp(36px,8vw,56px);line-height:1.0;margin:2px auto 25px;max-width:410px}.name{font-family:Salsa,Arial,sans-serif;color:#ae2741;font-size:clamp(30px,6vw,43px);line-height:1.13;margin:25px 0 28px}.resolved-name{color:var(--blue)}.status-line,.safe-date{font-size:clamp(19px,3.5vw,25px);line-height:1.45;margin:26px auto 0}.safe-date{margin-top:12px}.red-text{color:var(--red)}.blue-text{color:var(--blue)}.section-title{font-family:Salsa,Arial,sans-serif;font-size:clamp(23px,4vw,31px);text-align:left;margin:20px 0 12px}.area-box{border:1.5px solid var(--outline);border-radius:15px;background:#e9f0f3;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;color:var(--dark)}.area-box svg{width:48px;height:48px;stroke:var(--blue)}.area-box .general{font-size:clamp(23px,4vw,30px);color:var(--blue)}.small{font-size:15px;line-height:1.4}.location{color:var(--blue);font-size:clamp(19px,3.5vw,25px);line-height:1.35;margin:16px 0;text-align:left}.updated{font-size:clamp(18px,3.2vw,23px);text-align:left;margin:8px 0 24px}.updated strong{color:var(--red)}.sightings{font-size:clamp(19px,3.3vw,23px);color:var(--blue);text-align:left;margin:0 0 12px}.button{font:clamp(19px,3.5vw,24px) Salsa,Arial,sans-serif;border:1.5px solid #205781;border-radius:12px;background:#9eb9c8;color:var(--dark);padding:14px 12px;min-height:56px;margin:14px 0 8px;display:block;width:100%;cursor:default}.button.pink{background:#e9a5a8;color:#a52b43;border-color:#b42f48}.button:disabled{opacity:.65}.notice{background:#fff8e8;border:1px solid #d8c99e;border-radius:9px;padding:14px;margin:16px 0;font-size:18px;line-height:1.45}.error{color:#a22d41}.resolved-panel{min-height:360px}.resolved-panel .headline{margin-bottom:30px}.resolved-panel .name{margin:28px 0 32px}.resolved-panel .status-line{margin-top:20px}.resolved-panel .safe-date{margin-top:10px}.footer-note{font-size:14px;text-align:center;margin-top:18px;color:#537b9a}footer{text-align:center;font-size:13px;color:#627b8c;padding:16px}[hidden]{display:none!important}
+        @media(max-width:480px){header{padding-top:28px}.frame{padding:14px}.middle{padding:13px}.panel{padding:18px}.headline{font-size:clamp(36px,10vw,48px)}.resolved-panel{min-height:350px}}
+        /* Desktop proportions tuned to match the app without oversized scaling */
+        @media (min-width: 481px) {
+          header { max-width: 570px; padding: 18px 12px 10px; }
+          header .wordmark { font-size: clamp(30px, 4.2vw, 43px); }
+          header img { width: 42px; }
+          main { max-width: 530px; }
+          .frame { padding: 15px; }
+          .middle { padding: 14px; min-height: 370px; }
+          .panel { padding: 24px; }
+          .headline { font-size: 30px; line-height: 2; max-width: 340px; margin: 4px auto 18px; }
+          .name { font-size: 31px; margin: 18px 0 22px; }
+          .status-line, .safe-date { font-size: 19px; }
+          .resolved-panel { min-height: 310px; }
+          .resolved-panel .headline { margin-bottom: 20px; }
+          .resolved-panel .name { margin: 20px 0 24px; }
+          .section-title { font-size: 24px; }
+          .area-box .general { font-size: 23px; }
+          .location, .updated, .sightings { font-size: 19px; }
+          .button { font-size: 19px; }
+        }
+        @media (max-width: 480px) {
+          .headline { line-height: 1.85; font-size: clamp(25px, 6.5vw, 31px); }
+          .name { font-size: clamp(26px, 6.5vw, 34px); }
+        }
+
+        /* Responsive website layout: retains WanderSpectra branding and source functionality. */
+        body{min-height:100vh}
+        .site-header{max-width:1160px;margin:0 auto;padding:22px 30px 18px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1.5px solid rgba(77,146,200,.28)}
+        .site-header .brand{display:flex;align-items:center;gap:7px;min-width:0}
+        .site-header .wordmark{font-size:clamp(30px,4vw,48px);line-height:1.1}
+        .site-header img{width:48px}
+        .header-label{font-size:19px;color:var(--blue);white-space:nowrap}
+        main{max-width:1160px;padding:28px 30px 40px}
+        .frame{padding:22px;border-radius:24px;min-height:420px}
+        .site-content{max-width:100%}
+        .intro-card,.info-card,.loading-card{background:#f3edd7;border:1.5px solid var(--outline);border-radius:19px;padding:24px}
+        .intro-card{text-align:center;background:var(--inner);padding:30px 24px}
+        .headline{font-size:clamp(36px,5vw,55px);line-height:1.18;max-width:none;margin:0 auto 14px}
+        .name{font-size:clamp(26px,3.4vw,38px);margin:12px auto 0;line-height:1.25}
+        .details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+        .info-card{min-width:0;min-height:195px}
+        .card-heading{font-family:Salsa,Arial,sans-serif;font-size:clamp(21px,2.4vw,27px);color:var(--red);margin:0 0 18px}
+        .status-line,.safe-date{font-size:clamp(19px,2vw,25px);margin:0;line-height:1.5}
+        .status-caption,.card-description{font-size:17px;line-height:1.5;color:var(--dark);margin:18px 0 0}
+        .area-box{min-height:215px}
+        .location{margin:16px 0 8px}
+        .updated{margin:12px 0 0}
+        .sightings{margin:8px 0 12px}.sighting-list{display:grid;grid-auto-rows:max-content;align-content:start;gap:12px;margin:12px 0;max-height:370px;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-gutter:stable}.sighting-item{background:#e9f0f3;border:1px solid #97c9d4;border-radius:12px;padding:13px;text-align:left;color:var(--dark)}.sighting-item strong{color:var(--red)}.sighting-item p{margin:5px 0;overflow-wrap:anywhere}.sighting-item button{font:16px Salsa,Arial,sans-serif;color:var(--blue);background:#fff;border:1px solid var(--outline);border-radius:8px;padding:8px 10px;cursor:pointer;margin-top:6px}
+        .sightings-heading{margin-top:30px}
+        .button{cursor:pointer;margin:18px 0 8px}.button:disabled{cursor:not-allowed}
+        footer{padding:4px 16px 30px;font-size:16px;color:#537b9a}
+        /* Refinements: keep header label close to logo and prevent Songbird glyph overlap. */
+        .site-header{justify-content:flex-start;gap:clamp(58px,6vw,88px)}
+        .site-header .brand{flex:0 1 auto}
+        .headline{font-size:clamp(31px,3.3vw,42px);line-height:1.62;max-width:100%;margin:0 auto 6px}
+        @media(max-width:720px){.site-header{padding:18px 16px 14px;gap:12px}.site-header .wordmark{font-size:clamp(25px,6.2vw,38px)}.site-header img{width:35px}.header-label{font-size:13px}main{padding:18px 14px 28px}.frame{padding:13px;border-radius:20px}.intro-card,.info-card{padding:20px;border-radius:16px}.details-grid{grid-template-columns:1fr;gap:13px;margin-top:13px}.headline{font-size:clamp(31px,7vw,42px);line-height:1.3}.name{font-size:clamp(24px,6vw,31px)}.info-card{min-height:0}}
+        @media(max-width:720px){.site-header{justify-content:flex-start;gap:12px;flex-wrap:wrap}.headline{font-size:clamp(28px,6.4vw,36px);line-height:1.65}}
+        @media(max-width:400px){.header-label{font-size:11px}.site-header .wordmark{font-size:25px}.site-header img{width:30px}}
+        .community-map{width:100%;height:340px;border-radius:14px;overflow:hidden;background:#e6edf1;border:2px solid #97c9d4}.map-status{font-size:.88rem;color:#376a81;margin:9px 0 12px}.map-status:empty{display:none}
+        #profileButton{cursor:pointer;background:#9eb9c8;opacity:1}#profileButton:hover,#profileButton:focus-visible{background:#b9d5e1}#profileButton:disabled{cursor:wait;opacity:.65}.profile-panel{margin-top:14px;text-align:left}.profile-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.profile-close{border:1px solid var(--outline);border-radius:9px;background:#f6e7d3;color:var(--dark);font:16px Salsa,Arial,sans-serif;padding:8px 12px;cursor:pointer}.profile-fields{display:grid;gap:12px;margin-top:14px}.profile-field{border-bottom:1px solid #c5d5dc;padding-bottom:10px}.profile-field dt{color:var(--red);font-size:16px;margin-bottom:4px}.profile-field dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dark);font-size:18px}
+
+        .sighting-picker-map{height:280px;width:100%;border:2px solid #97c9d4;border-radius:12px;background:#e6edf1;margin:12px 0;overflow:hidden}.report-form{margin-top:18px;padding:16px;border:1px solid var(--outline);border-radius:12px;background:#f7f1e4;text-align:left}.report-form h3{margin:0 0 10px;color:var(--red)}.report-form label{display:block;margin:13px 0;font-size:16px}.report-form input,.report-form select,.report-form textarea{display:block;width:100%;margin-top:5px;padding:10px;font:16px Arial,sans-serif;border:1px solid #8bafc8;border-radius:8px;color:#183e5e;background:white}.report-form .button{cursor:pointer}.profile-panel{margin-top:18px}.profile-top{margin-bottom:14px}
+
+/* Community Alert subscription section */
+#communitySubscription {
+    max-width: 600px;
+    margin: 0 auto 24px;
+    text-align: center;
+}
+
+#communitySubscription p {
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+#communitySubscription .button {
+    max-width: 360px;
+    margin: 18px auto;
+}
+
+#subscriptionStatus {
+    color: var(--dark);
+    font-size: 16px;
+}
+
+/* Community Welcome subtitle - PrimaryBlue */
+#communityWelcome p {
+    color: #4A90C9;
+}
+
+/* Subscription heading - EmergencyRed */
+#communitySubscription .card-heading {
+    color: #C94B63;
+}
+
+/* Subscription description - PrimaryBlue */
+#communitySubscription > p:not(#subscriptionStatus) {
+    color: #4A90C9;
+}
+
+/* Match subscription description to Stay Informed text size */
+#communitySubscription > p:not(#subscriptionStatus) {
+    font-size: 16px;
+}
+
+/* Verification instructions - PrimaryBlue (lighter blue) */
+#phoneVerification .small {
+    color: #4A90C9;
+    font-size: 16px;
+}
+
+    </style></head><body>
+<header class="site-header"><div class="brand"><div class="wordmark"><span class="red">Wander</span><span class="blue">Spectra</span></div><img src="/assets/logo.png" alt="WanderSpectra location-pin logo"></div><span class="header-label">Community Safety</span></header>
+<main>
+    <div class="frame">
+        <div id="communityHome" class="site-content" hidden>
+            <section id="communityWelcome" class="info-card" style="text-align:center; margin-bottom:24px;">
+                <h1>WanderSpectra Community Safety</h1>
+                <p>Stay informed. Stay connected. Help keep children safe.</p>
+            </section>
+
+            <section id="communitySubscription" class="info-card">
+                <h2 class="card-heading">Subscribe to Community Alerts</h2>
+
+                <p>
+                    Help keep children safe in your community.
+                    Choose your community location to receive notifications
+                    when a child is reported missing near your selected area.
+                    You can update your community location at any time.
+                </p>
+                <div id="phoneVerification" style="margin:20px auto; max-width:360px;">
+                    <label for="communityPhone">
+                        Verify your phone number
+                    </label>
+
+
+                    <div style="display:flex; align-items:stretch; margin-top:10px; width:100%;">
+
+    <span style="
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:10px 16px;
+        background:#FFE6A3;
+        color:#175487;
+        border:2px solid #4A90C9;
+        border-right:none;
+        border-radius:12px 0 0 12px;
+        font-weight:bold;
+    ">
+        +1
+    </span>
+
+                        <input
+                                id="communityPhone"
+                                type="tel"
+                                autocomplete="tel-national"
+                                inputmode="numeric"
+                                maxlength="10"
+                                placeholder="8135551234"
+                                style="
+            flex:1;
+            min-width:0;
+            box-sizing:border-box;
+            margin:0;
+            padding:10px 12px;
+            border:2px solid #4A90C9;
+            border-radius:0 12px 12px 0;
+            outline-offset:2px;
+        "
+                        >
+                    </div>
+
+
+                    <p class="small">
+                        We'll send a verification code to confirm your number.
+                        No password required.
+                    </p>
+                </div>
+
+                <div id="recaptcha-container"></div>
+
+                <div id="verificationCodeSection"
+                     style="margin:20px auto; max-width:360px;"
+                     hidden>
+
+                    <label for="communityVerificationCode">
+                        Enter your verification code
+                    </label>
+
+                    <input
+                            id="communityVerificationCode"
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            maxlength="6"
+                            placeholder="6-digit code"
+                            style="width:100%; box-sizing:border-box; margin-top:10px;"
+                    >
+
+                    <button id="verifyCodeButton"
+                            class="button"
+                            type="button">
+                        Verify Code
+                    </button>
+                </div>
+
+                <button id="subscribeButton" class="button" type="button">
+                    Enable Community Alerts
+                </button>
+                <div id="savedCommunityLocationSection" hidden>
+                    <p id="savedCommunityLocation" class="small"></p>
+
+                    <button id="updateCommunityLocationButton"
+                            class="button"
+                            type="button">
+                        Update Community Location
+                    </button>
+                </div>
+                <div id="communityLocationSection"
+                     style="margin:20px auto; max-width:360px;"
+                     hidden>
+
+                    <label for="communityLocationInput">
+                        Choose Your Community Location
+                    </label>
+
+                    <p class="small">
+                        Enter a city, neighborhood, or ZIP code,
+                        or use your current location.
+                    </p>
+
+                    <input
+                            id="communityLocationInput"
+                            type="text"
+                            maxlength="150"
+                            placeholder="City, State or ZIP Code"
+                            style="
+            width:100%;
+            box-sizing:border-box;
+            padding:12px;
+            border:2px solid #4A90C9;
+            border-radius:12px;
+            font-size:16px;
+        "
+                    >
+
+                    <button id="searchCommunityLocationButton"
+                            class="button"
+                            type="button">
+                        Search Location
+                    </button>
+
+                    <div id="communityLocationResults" hidden></div>
+                    <p style="
+    font-size:12px;
+    line-height:1.4;
+    color:var(--dark);
+    margin:8px 0;
+">
+                        Location search powered by
+                        <a href="https://www.geoapify.com/"
+                           target="_blank"
+                           rel="noopener noreferrer">Geoapify</a>.
+                        Data ©
+                        <a href="https://www.openstreetmap.org/copyright"
+                           target="_blank"
+                           rel="noopener noreferrer">OpenStreetMap contributors</a>.
+                    </p>
+                    <button id="useCurrentLocationButton"
+                            class="button"
+                            type="button">
+                        Use My Current Location
+                    </button>
+
+                    <p id="selectedCommunityLocation"
+                       class="small"
+                       role="status">
+
+                    </p>
+                    <button id="saveCommunityLocationButton"
+                            class="button"
+                            type="button"
+                            hidden>
+                        Save Community Location
+                    </button>
+
+                    <button id="cancelCommunityLocationButton"
+                            class="button"
+                            type="button"
+                            hidden>
+                        Cancel
+                    </button>
+                </div>
+                <button
+                        id="enableNotificationsButton"
+                        class="button"
+                        type="button"
+                        hidden>
+                    Enable Notifications
+                </button>
+                <button id="testNotificationButton"
+                        class="button"
+                        type="button"
+                        hidden>
+                    Send Test Notification
+                </button>
+                <button id="unsubscribeButton" class="button" type="button" hidden>
+                    Unsubscribe
+                </button>
+
+                <p id="subscriptionStatus" role="status"></p>
+            </section>
+        </div>
+
+        <div id="alertShell" class="site-content" aria-live="polite">
+            <p id="loading" class="loading-card">Loading Community Alert…</p><div id="alertContent" hidden>
+    <section class="intro-card"><h1 id="alertHeading" class="headline"></h1><p id="childHeading" class="name"></p></section>
+    <div id="resolvedDetails" class="details-grid resolved-grid" hidden>
+        <section class="info-card"><h2 class="card-heading">Alert Status</h2><p class="status-line"><span class="red-text">Status:</span> <span class="blue-text">RESOLVED</span></p><p class="status-caption">This Community Alert has been resolved.</p></section>
+        <section class="info-card"><h2 class="card-heading">Resolution Details</h2><p class="safe-date"><span class="red-text">Found Safe:</span> <span class="blue-text" id="resolvedAt"></span></p><p class="status-caption">The child's emergency profile is no longer publicly available.</p></section>
+    </div>
+    <div id="activeDetails" hidden><div class="details-grid active-grid">
+        <section class="info-card location-card"><h2 class="card-heading">Last Known Location</h2><div id="communityMap" class="community-map" aria-label="Interactive map of the child's last known location"></div><p id="mapStatus" class="map-status" role="status">Loading location map…</p><p class="location" id="area"></p><p class="updated"><strong>Last Updated:</strong> <span class="blue-text" id="updatedAt"></span></p></section>
+        <section class="info-card actions-card"><h2 class="card-heading">Reported Sightings</h2><p id="sightingsStatus" class="sightings" role="status">Loading reported sightings…</p><div id="sightingsList" class="sighting-list" aria-live="polite"></div><button class="button pink" id="reportButton" type="button">Report a Sighting</button><form id="reportForm" class="report-form" hidden><h3>Submit a Sighting</h3><p class="small">Click the map to select where you saw the child. The selected location will be shared with the caregiver and shown on the public sighting map.</p><div id="sightingPickerMap" class="sighting-picker-map" role="application" aria-label="Map to select where the child was seen"></div><p id="selectedLocation" class="small">No location selected yet.</p><label>When did you see the child? <input id="sightingTime" type="datetime-local" required></label><label>Direction of travel <select id="direction" required><option value="">Select direction</option><option>North</option><option>South</option><option>East</option><option>West</option><option>Northeast</option><option>Northwest</option><option>Southeast</option><option>Southwest</option><option>Stationary</option><option>Unknown</option></select></label><label>Location description <input id="locationDescription" maxlength="500" placeholder="Street, landmark, or nearby business"></label><label>Additional details (optional) <textarea id="sightingDetails" maxlength="2000" rows="3" placeholder="Clothing, behavior, or other useful observations"></textarea></label><div id="turnstileWidget" class="cf-turnstile" data-sitekey="0x4AAAAAAGXZZoQ0OFRFkICS" data-theme="light"></div><button class="button pink" id="submitSighting" type="submit">Submit Sighting</button><p id="submissionStatus" class="small" role="status"></p></form></section>
+    </div></div>
+</div><section id="profilePanel" class="info-card profile-panel" hidden aria-label="Child emergency profile"><div class="profile-top"><h2 class="card-heading">Child Emergency Profile</h2></div><p id="profileError" class="notice error" role="alert" hidden></p><div id="profileFields" class="profile-fields"></div></section><p id="errorMessage" class="notice error" role="alert" hidden></p></div></div></main><footer>WanderSpectra Community Safety</footer>
+
+<script type="module">
+    import { initializeApp } from
+        "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+
+
+import {
+    getAuth,
+    RecaptchaVerifier,
+    signInWithPhoneNumber,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAZ2hp45YnonuVzXY2y_AQJhQW2uNbmejM",
+        authDomain: "wanderspectra-72e32.firebaseapp.com",
+        projectId: "wanderspectra-72e32",
+        storageBucket: "wanderspectra-72e32.firebasestorage.app",
+        messagingSenderId: "443322839671",
+        appId: "1:443322839671:web:660e2e53175dd27688cc72"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const firebaseAuth = getAuth(firebaseApp);
+    window.wanderSpectraAuth = firebaseAuth;
+    onAuthStateChanged(firebaseAuth, async (user) => {
+    if (user && user.phoneNumber) {
+        await restoreCommunitySubscription(user);
+    }
+});
+window.wanderSpectraPhoneAuth = {
+    RecaptchaVerifier,
+    signInWithPhoneNumber
+};
+
+window.sendCommunityVerificationCode = async function(phoneNumber) {
+    const status = document.getElementById('subscriptionStatus');
+
+    try {
+        status.textContent = 'Preparing phone verification...';
+
+        if (!window.communityRecaptchaVerifier) {
+            window.communityRecaptchaVerifier = new RecaptchaVerifier(
+                firebaseAuth,
+                'recaptcha-container',
+                { size: 'normal' }
+            );
+
+            await window.communityRecaptchaVerifier.render();
+        }
+
+        status.textContent = 'Sending verification code...';
+
+        window.communityConfirmation = await signInWithPhoneNumber(
+            firebaseAuth,
+            phoneNumber,
+            window.communityRecaptchaVerifier
+        );
+
+        document.getElementById('verificationCodeSection').hidden = false;
+
+        status.textContent = 'Enter your six-digit verification code.';
+    } catch (error) {
+        console.error('Phone verification failed:', error);
+
+        status.textContent =
+            'Unable to send verification code: ' + error.code;
+    }
+};
+
+</script>
+
+<script>
+    'use strict';
+    const API='https://wanderspectra-alerts.destin-champlin.workers.dev/community-alert';
+    const alertId=new URLSearchParams(location.search).get('alertId');
+
+document.getElementById('enableNotificationsButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById('enableNotificationsButton');
+        const searchButton = document.getElementById('searchCommunityLocationButton');
+        const gpsButton = document.getElementById('useCurrentLocationButton');
+
+        button.disabled = true;
+        searchButton.disabled = true;
+        gpsButton.disabled = true;
+
+        try {
+            await requestCommunityNotificationPermission();
+        } finally {
+            button.disabled = false;
+            searchButton.disabled = false;
+            gpsButton.disabled = false;
+        }
+    });
+
+document.getElementById('unsubscribeButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById('unsubscribeButton');
+        const status = document.getElementById('subscriptionStatus');
+
+        button.disabled = true;
+
+        try {
+            const subscriptionId = window.communitySubscriptionId;
+
+            if (!subscriptionId) {
+                throw new Error('Subscription ID is unavailable.');
+            }
+
+            const idToken = await getCommunityFirebaseIdToken();
+
+            const response = await fetch(
+                'https://wanderspectra-alerts.destin-champlin.workers.dev/unsubscribe-web-push',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        subscriptionId
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || 'Unable to unsubscribe.');
+            }
+
+            window.communitySubscriptionId = null;
+
+communityLocationRequestVersion++;
+window.communitySubscriberLocation = null;
+
+document.getElementById('savedCommunityLocationSection').hidden = true;
+document.getElementById('savedCommunityLocation').textContent = '';
+
+document.getElementById('communityLocationSection').hidden = true;
+document.getElementById('communityLocationInput').value = '';
+document.getElementById('communityLocationResults').replaceChildren();
+document.getElementById('communityLocationResults').hidden = true;
+document.getElementById('selectedCommunityLocation').textContent = '';
+
+document.getElementById('saveCommunityLocationButton').hidden = true;
+document.getElementById('cancelCommunityLocationButton').hidden = true;
+document.getElementById('enableNotificationsButton').hidden = true;
+
+            document.getElementById('testNotificationButton').hidden = true;
+            document.getElementById('unsubscribeButton').hidden = true;
+            document.getElementById('phoneVerification').hidden = false;
+            document.getElementById('subscribeButton').hidden = false;
+
+            status.textContent =
+                'You have unsubscribed from WanderSpectra Community Alerts.';
+
+            try {
+                const registration = await navigator.serviceWorker.getRegistration();
+
+                const subscription =
+                    await registration?.pushManager.getSubscription();
+
+                if (subscription) {
+                    await subscription.unsubscribe();
+                }
+            } catch (error) {
+                console.error('Browser subscription cleanup failed:', error);
+            }
+
+        } catch (error) {
+            console.error('Unsubscribe failed:', error);
+            status.textContent = error.message;
+
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+async function restoreCommunitySubscription(user) {
+    const status = document.getElementById('subscriptionStatus');
+
+    try {
+        if (!('serviceWorker' in navigator) ||
+            !('PushManager' in window) ||
+            !('Notification' in window) ||
+            Notification.permission !== 'granted') {
+            return;
+        }
+
+        const registration = await navigator.serviceWorker.ready;
+
+        const subscription =
+            await registration.pushManager.getSubscription();
+
+        if (!subscription) {
+            return;
+        }
+
+        const idToken = await user.getIdToken();
+
+        const response = await fetch(
+            'https://wanderspectra-alerts.destin-champlin.workers.dev/web-push-status',
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${idToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    endpoint: subscription.endpoint
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error('Unable to verify subscription status.');
+        }
+
+        const result = await response.json();
+
+if (window.wanderSpectraAuth?.currentUser?.uid !== user.uid) {
+    return;
+}
+
+if (result.expired === true) {
+    await recoverExpiredCommunitySubscription();
+    return;
+}
+
+if (!result.subscribed || !result.subscriptionId) {
+    return;
+}
+
+        window.communitySubscriptionId = result.subscriptionId;
+
+document.getElementById('communityLocationSection').hidden = true;
+document.getElementById('savedCommunityLocationSection').hidden = false;
+
+document.getElementById('savedCommunityLocation').textContent =
+    result.communityLabel
+        ? 'Your Community: ' + result.communityLabel
+        : 'Your community location is saved. You can update it at any time.';
+        document.getElementById('verificationCodeSection').hidden = true;
+        document.getElementById('phoneVerification').hidden = true;
+        document.getElementById('subscribeButton').hidden = true;
+        document.getElementById('enableNotificationsButton').hidden = true;
+        document.getElementById('testNotificationButton').hidden = false;
+        document.getElementById('unsubscribeButton').hidden = false;
+
+        status.textContent =
+            'You are subscribed to WanderSpectra Community Alerts!';
+    } catch (error) {
+        console.error('Subscription restoration failed:', error);
+        status.textContent =
+            'Unable to verify your existing subscription. Please try again.';
+    }
+}
+async function getFreshCommunityLocation() {
+    if (!navigator.geolocation) {
+        throw new Error('Location services are unavailable.');
+    }
+    return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                resolve({
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                });
+            },
+            reject,
+            {
+                enableHighAccuracy: false,
+                timeout: 15000,
+                maximumAge: 0
+            }
+        );
+    });
+}
+
+async function getCommunityFirebaseIdToken() {
+    const user = window.wanderSpectraAuth?.currentUser;
+
+    if (!user) {
+        throw new Error('Please verify your phone number first.');
+    }
+
+    return await user.getIdToken();
+}
+
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding)
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+
+    const rawData = atob(base64);
+
+    return Uint8Array.from(
+        rawData,
+        character => character.charCodeAt(0)
+    );
+}
+
+async function recoverExpiredCommunitySubscription() {
+    const registration = await navigator.serviceWorker.ready;
+
+    const subscription =
+        await registration.pushManager.getSubscription();
+
+    if (subscription) {
+        await subscription.unsubscribe();
+
+        if (await registration.pushManager.getSubscription()) {
+            throw new Error(
+                'Unable to remove the expired subscription. Please try again.'
+            );
+        }
+    }
+
+    window.communitySubscriptionId = null;
+
+    document.getElementById('savedCommunityLocation').textContent = '';
+    document.getElementById('testNotificationButton').hidden = true;
+    document.getElementById('unsubscribeButton').hidden = true;
+    document.getElementById('phoneVerification').hidden = true;
+    document.getElementById('verificationCodeSection').hidden = true;
+    document.getElementById('subscribeButton').hidden = true;
+
+    await requestCommunitySubscription();
+
+    document.getElementById('subscriptionStatus').textContent =
+        'Your notification subscription has expired. Choose your community location and enable notifications again.';
+}
+
+async function requestCommunityNotificationPermission() {
+    const status = document.getElementById('subscriptionStatus');
+
+    if (!('Notification' in window)) {
+        status.textContent = 'This browser does not support notifications.';
+        return false;
+    }
+
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        status.textContent =
+            'This browser does not support background push notifications.';
+        return false;
+    }
+
+    try {
+        const permission = await Notification.requestPermission();
+
+        if (permission !== 'granted') {
+            status.textContent =
+                permission === 'denied'
+                    ? 'Notifications are blocked. Please enable them in your browser settings.'
+                    : 'Notification permission was not granted.';
+            return false;
+        }
+
+        const response = await fetch(
+            'https://wanderspectra-alerts.destin-champlin.workers.dev/vapid-public-key'
+        );
+
+        if (!response.ok) {
+            throw new Error('Unable to retrieve VAPID public key.');
+        }
+
+        const { publicKey } = await response.json();
+
+        if (!publicKey) {
+            throw new Error('VAPID public key is missing.');
+        }
+
+        const registration = await navigator.serviceWorker.ready;
+
+        let subscription = await registration.pushManager.getSubscription();
+
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+        }
+
+        console.log('Browser push subscription created:', {
+            endpointAvailable: Boolean(subscription.endpoint)
+        });
+
+const location = window.communitySubscriberLocation;
+
+if (!location) {
+    throw new Error('Subscriber location is unavailable.');
+}
+
+const idToken = await getCommunityFirebaseIdToken();
+
+const registrationResponse = await fetch(
+    'https://wanderspectra-alerts.destin-champlin.workers.dev/register-web-push',
+    {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${idToken}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            subscription: subscription.toJSON(),
+            latitude: location.latitude,
+            longitude: location.longitude,
+            communityLabel: location.label,
+            optedIn: true
+        })
+    }
+);
+
+if (!registrationResponse.ok) {
+    throw new Error(
+        `Subscription registration failed: ${registrationResponse.status}`
+    );
+}
+const registrationResult = await registrationResponse.json();
+
+if (!registrationResult.subscriptionId) {
+    throw new Error('Subscription ID is missing.');
+}
+
+window.communitySubscriptionId = registrationResult.subscriptionId;
+document.getElementById('communityLocationSection').hidden = true;
+document.getElementById('savedCommunityLocationSection').hidden = false;
+
+document.getElementById('savedCommunityLocation').textContent =
+    'Your Community: ' + location.label;
+        document.getElementById('testNotificationButton').hidden = false;
+        document.getElementById('enableNotificationsButton').hidden = true;
+        document.getElementById('unsubscribeButton').hidden = false;
+        status.textContent =
+            'You are subscribed to WanderSpectra Community Alerts!';
+
+        return true;
+
+    } catch (error) {
+        console.error('Push subscription error:', error);
+        status.textContent =
+            'Unable to create browser push subscription. Please try again.';
+        return false;
+    }
+}
+
+document.getElementById('testNotificationButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById('testNotificationButton');
+        const status = document.getElementById('subscriptionStatus');
+
+        button.disabled = true;
+
+        try {
+            const subscriptionId = window.communitySubscriptionId;
+
+            if (!subscriptionId) {
+                throw new Error('Subscription ID is unavailable.');
+            }
+
+            const idToken = await getCommunityFirebaseIdToken();
+
+            const response = await fetch(
+                'https://wanderspectra-alerts.destin-champlin.workers.dev/test-web-push',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`,
+                        'X-Subscription-ID': subscriptionId
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+if (response.status === 410 &&
+    result.code === 'SUBSCRIPTION_EXPIRED') {
+
+    if (window.communitySubscriptionId !== subscriptionId) {
+        return;
+    }
+
+    await recoverExpiredCommunitySubscription();
+    return;
+}
+
+if (!response.ok) {
+    throw new Error(result.error || 'Test notification failed.');
+}
+
+            status.textContent =
+                'Test notification accepted by the push service.';
+
+        } catch (error) {
+            console.error('Test notification error:', error);
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+let communityLocationRequestVersion = 0;
+
+document.getElementById('updateCommunityLocationButton')
+    .addEventListener('click', () => {
+        if (!window.communitySubscriptionId) {
+            return;
+        }
+communityLocationRequestVersion++;
+        window.communitySubscriberLocation = null;
+
+        document.getElementById('savedCommunityLocationSection').hidden = true;
+        document.getElementById('communityLocationSection').hidden = false;
+
+        document.getElementById('communityLocationInput').value = '';
+        document.getElementById('communityLocationResults').replaceChildren();
+        document.getElementById('communityLocationResults').hidden = true;
+        document.getElementById('selectedCommunityLocation').textContent = '';
+
+        document.getElementById('enableNotificationsButton').hidden = true;
+        document.getElementById('saveCommunityLocationButton').hidden = true;
+        document.getElementById('cancelCommunityLocationButton').hidden = false;
+
+        document.getElementById('subscriptionStatus').textContent =
+            'Choose your new community location.';
+    });
+
+document.getElementById('cancelCommunityLocationButton')
+    .addEventListener('click', () => {
+    communityLocationRequestVersion++;
+        window.communitySubscriberLocation = null;
+
+        document.getElementById('communityLocationSection').hidden = true;
+        document.getElementById('savedCommunityLocationSection').hidden = false;
+
+        document.getElementById('communityLocationInput').value = '';
+        document.getElementById('communityLocationResults').replaceChildren();
+        document.getElementById('communityLocationResults').hidden = true;
+        document.getElementById('selectedCommunityLocation').textContent = '';
+
+        document.getElementById('saveCommunityLocationButton').hidden = true;
+        document.getElementById('cancelCommunityLocationButton').hidden = true;
+        document.getElementById('enableNotificationsButton').hidden = true;
+
+        document.getElementById('subscriptionStatus').textContent =
+            'You are subscribed to WanderSpectra Community Alerts!';
+    });
+
+document.getElementById('saveCommunityLocationButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById('saveCommunityLocationButton');
+        const cancelButton = document.getElementById('cancelCommunityLocationButton');
+        const searchButton = document.getElementById('searchCommunityLocationButton');
+        const gpsButton = document.getElementById('useCurrentLocationButton');
+        const unsubscribeButton = document.getElementById('unsubscribeButton');
+        const status = document.getElementById('subscriptionStatus');
+
+        const subscriptionId = window.communitySubscriptionId;
+        const location = window.communitySubscriberLocation;
+
+        if (!subscriptionId || !location) {
+            status.textContent = 'Please select a community location.';
+            return;
+        }
+
+        button.disabled = true;
+        cancelButton.disabled = true;
+        searchButton.disabled = true;
+        gpsButton.disabled = true;
+        unsubscribeButton.disabled = true;
+
+        status.textContent = 'Saving your community location...';
+
+        try {
+            const idToken = await getCommunityFirebaseIdToken();
+
+            const response = await fetch(
+                'https://wanderspectra-alerts.destin-champlin.workers.dev/update-web-push-location',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        subscriptionId: subscriptionId,
+                        latitude: location.latitude,
+                        longitude: location.longitude,
+                        communityLabel: location.label
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || result.success !== true) {
+                throw new Error(
+                    result.error || 'Unable to update community location.'
+                );
+            }
+
+            if (window.communitySubscriptionId !== subscriptionId) {
+                return;
+            }
+
+            document.getElementById('savedCommunityLocation').textContent =
+                'Your Community: ' + location.label;
+
+            document.getElementById('communityLocationSection').hidden = true;
+            document.getElementById('savedCommunityLocationSection').hidden = false;
+
+            document.getElementById('saveCommunityLocationButton').hidden = true;
+            document.getElementById('cancelCommunityLocationButton').hidden = true;
+
+            window.communitySubscriberLocation = null;
+
+            status.textContent =
+                'Your community location has been updated successfully!';
+
+        } catch (error) {
+            status.textContent =
+                error.message || 'Unable to update community location.';
+        } finally {
+            button.disabled = false;
+            cancelButton.disabled = false;
+            searchButton.disabled = false;
+            gpsButton.disabled = false;
+            unsubscribeButton.disabled = false;
+        }
+    });
+
+function selectCommunityLocation(latitude, longitude, label) {
+        if (document.getElementById('communityLocationSection').hidden) {
+        return;
+    }
+    window.communitySubscriberLocation = {
+        latitude,
+        longitude,
+        label
+    };
+
+    document.getElementById('selectedCommunityLocation').textContent =
+        'Selected community: ' + label;
+
+    document.getElementById('communityLocationResults').hidden = true;
+
+    const isExistingSubscriber = Boolean(window.communitySubscriptionId);
+
+    document.getElementById('enableNotificationsButton').hidden =
+        isExistingSubscriber;
+
+    document.getElementById('saveCommunityLocationButton').hidden =
+        !isExistingSubscriber;
+
+    document.getElementById('cancelCommunityLocationButton').hidden =
+        !isExistingSubscriber;
+
+    document.getElementById('subscriptionStatus').textContent =
+        isExistingSubscriber
+            ? 'Community location selected! Save your changes to continue.'
+            : 'Community location selected! Next, enable notifications.';
+}
+
+document.getElementById('useCurrentLocationButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById('useCurrentLocationButton');
+        const status = document.getElementById('subscriptionStatus');
+
+        const requestVersion = ++communityLocationRequestVersion;
+
+        window.communitySubscriberLocation = null;
+
+        document.getElementById('communityLocationResults').replaceChildren();
+        document.getElementById('communityLocationResults').hidden = true;
+        document.getElementById('selectedCommunityLocation').textContent = '';
+        document.getElementById('saveCommunityLocationButton').hidden = true;
+        document.getElementById('enableNotificationsButton').hidden = true;
+
+        button.disabled = true;
+        status.textContent = 'Requesting your current location...';
+
+        try {
+            const location = await getFreshCommunityLocation();
+
+            if (requestVersion !== communityLocationRequestVersion) {
+                return;
+            }
+
+            selectCommunityLocation(
+                location.latitude,
+                location.longitude,
+                'Current Location'
+            );
+
+        } catch (error) {
+            if (requestVersion === communityLocationRequestVersion) {
+                status.textContent =
+                    'Unable to determine your location. You can search for your community instead.';
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+document.getElementById('searchCommunityLocationButton')
+    .addEventListener('click', async () => {
+        const button = document.getElementById(
+            'searchCommunityLocationButton'
+        );
+
+        const status = document.getElementById('subscriptionStatus');
+        const resultsContainer = document.getElementById(
+            'communityLocationResults'
+        );
+
+        const query = document.getElementById(
+            'communityLocationInput'
+        ).value.trim();
+
+        const requestVersion = ++communityLocationRequestVersion;
+
+        window.communitySubscriberLocation = null;
+
+        resultsContainer.replaceChildren();
+        resultsContainer.hidden = true;
+
+        document.getElementById('selectedCommunityLocation').textContent = '';
+        document.getElementById('saveCommunityLocationButton').hidden = true;
+        document.getElementById('enableNotificationsButton').hidden = true;
+
+        if (query.length < 2 || query.length > 150) {
+            status.textContent =
+                'Please enter a city, neighborhood, or ZIP code.';
+            return;
+        }
+
+        button.disabled = true;
+
+        status.textContent = 'Searching for community locations...';
+
+        try {
+            const idToken = await getCommunityFirebaseIdToken();
+
+            if (requestVersion !== communityLocationRequestVersion) {
+                return;
+            }
+
+            const response = await fetch(
+                'https://wanderspectra-alerts.destin-champlin.workers.dev/search-community-location',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ query })
+                }
+            );
+
+            const data = await response.json();
+
+            if (requestVersion !== communityLocationRequestVersion) {
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || 'Location search failed.'
+                );
+            }
+
+            if (!Array.isArray(data.results) ||
+                data.results.length === 0) {
+                status.textContent =
+                    'No matching locations found. Try another search.';
+                return;
+            }
+
+            data.results.forEach(location => {
+                const resultButton = document.createElement('button');
+
+                resultButton.type = 'button';
+                resultButton.className = 'button';
+                resultButton.textContent = location.label;
+
+                resultButton.addEventListener('click', () => {
+                    if (requestVersion !== communityLocationRequestVersion) {
+                        return;
+                    }
+
+                    selectCommunityLocation(
+                        location.latitude,
+                        location.longitude,
+                        location.label
+                    );
+                });
+
+                resultsContainer.appendChild(resultButton);
+            });
+
+            resultsContainer.hidden = false;
+
+            status.textContent =
+                'Select your community from the results below.';
+
+        } catch (error) {
+            if (requestVersion === communityLocationRequestVersion) {
+                status.textContent =
+                    error.message || 'Unable to search locations.';
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+async function requestCommunitySubscription() {
+    const status = document.getElementById('subscriptionStatus');
+
+    communityLocationRequestVersion++;
+    window.communitySubscriberLocation = null;
+
+    document.getElementById('savedCommunityLocationSection').hidden = true;
+    document.getElementById('communityLocationSection').hidden = false;
+
+    document.getElementById('communityLocationInput').value = '';
+    document.getElementById('communityLocationResults').replaceChildren();
+    document.getElementById('communityLocationResults').hidden = true;
+    document.getElementById('selectedCommunityLocation').textContent = '';
+
+    document.getElementById('enableNotificationsButton').hidden = true;
+    document.getElementById('saveCommunityLocationButton').hidden = true;
+    document.getElementById('cancelCommunityLocationButton').hidden = true;
+
+    status.textContent =
+        'Choose the community location where you would like to receive alerts.';
+}
+
+document.getElementById('subscribeButton')
+    .addEventListener('click', async () => {
+
+const phoneInput =
+    document.getElementById('communityPhone').value.trim();
+
+const phoneNumber = '+1' + phoneInput;
+
+        const status =
+            document.getElementById('subscriptionStatus');
+
+
+if (!/^\d{10}$/.test(phoneInput)) {
+    status.textContent =
+        'Please enter a valid 10-digit US phone number.';
+    return;
+}
+
+
+        if (typeof window.sendCommunityVerificationCode !== 'function') {
+            status.textContent =
+                'Phone verification is still loading. Please try again.';
+            return;
+        }
+
+        await window.sendCommunityVerificationCode(phoneNumber);
+    });
+
+document.getElementById('verifyCodeButton')
+    .addEventListener('click', async () => {
+        const code = document.getElementById(
+            'communityVerificationCode'
+        ).value.trim();
+
+        const status = document.getElementById(
+            'subscriptionStatus'
+        );
+
+        const button = document.getElementById(
+            'verifyCodeButton'
+        );
+
+        if (!/^\d{6}$/.test(code)) {
+            status.textContent = 'Enter the six-digit verification code.';
+            return;
+        }
+
+        if (!window.communityConfirmation) {
+            status.textContent = 'Please request a verification code first.';
+            return;
+        }
+
+        button.disabled = true;
+        status.textContent = 'Verifying phone number...';
+
+        try {
+            const result = await window.communityConfirmation.confirm(code);
+
+            status.textContent = 'Phone number verified successfully!';
+            document.getElementById('verificationCodeSection').hidden = true;
+const recaptchaContainer = document.getElementById('recaptcha-container');
+
+if (recaptchaContainer) {
+    recaptchaContainer.hidden = true;
+    recaptchaContainer.style.display = 'none';
+}
+            document.getElementById('phoneVerification').hidden = true;
+            document.getElementById('subscribeButton').hidden = true;
+
+            await requestCommunitySubscription();
+
+            console.log('Verified Firebase user:', result.user.uid);
+
+        } catch (error) {
+            console.error('Verification failed:', error);
+            status.textContent =
+                'Verification failed. Please check the code and try again.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+
+
+    let sightingGeocoder=null, locationLookupId=0;
+    let lastKnownAddressLookupId=0, lastKnownAddressKey="", lastKnownAreaFallback="";
+    let lastKnownResolvedAddress="", lastKnownResolvedKey="";
+    let googleMap=null, sightingPickerMap=null, lastKnownMarker=null, mapCoordinates=null, sightingMarkers=[], sightingInfoWindow=null, currentSightings=[], sightingsRequestId=0, lastFittedPinsKey="";
+    function initCommunityMap(){
+     if(!mapCoordinates || !window.google?.maps)return;
+     const point=mapCoordinates;
+     if(!googleMap){
+      googleMap=new google.maps.Map(document.getElementById('communityMap'),{center:point,zoom:16,mapTypeControl:false,streetViewControl:false,fullscreenControl:true,zoomControl:true});
+      lastKnownMarker=new google.maps.Marker({position:point,map:googleMap,title:'Last Known Location',icon:'https://maps.google.com/mapfiles/ms/icons/red-dot.png'});
+      const info=new google.maps.InfoWindow({content:'Last Known Location'});
+      lastKnownMarker.addListener('click',()=>info.open({anchor:lastKnownMarker,map:googleMap}));
+     }else{lastKnownMarker.setPosition(point)}
+     document.getElementById('mapStatus').textContent='';
+     renderSightingMarkers();
+     fitAllAlertPins();
+    }
+    function showSelectedSightingAddress(latLng){
+     const requestId=++locationLookupId;
+     const latitude=latLng.lat(), longitude=latLng.lng();
+     selectedSightingLocation={latitude,longitude};
+     $('selectedLocation').textContent='Finding the selected address…';
+     if(!sightingGeocoder)sightingGeocoder=new google.maps.Geocoder();
+     sightingGeocoder.geocode({location:{lat:latitude,lng:longitude}},(results,status)=>{
+      if(requestId!==locationLookupId||!selectedSightingLocation)return;
+      if(status==='OK'&&results&&results.length){
+       const preferred=results.find(r=>r.types.includes('street_address')) ||
+         results.find(r=>r.types.includes('premise')||r.types.includes('route')||r.types.includes('intersection')) || results[0];
+       $('selectedLocation').textContent='Selected location: '+preferred.formatted_address;
+       // Keep the location description editable; only fill it automatically if blank.
+       if(!$('locationDescription').value.trim())$('locationDescription').value=preferred.formatted_address;
+      }else{
+       $('selectedLocation').textContent='Selected location: Address unavailable. Please describe the location below.';
+      }
+     });
+    }
+    function showLastKnownAddress(){
+     if(!activeAlert || !mapCoordinates || !window.google?.maps)return;
+     const {lat,lng}=mapCoordinates;
+     const key=lat+','+lng;
+     if(key===lastKnownResolvedKey && lastKnownResolvedAddress){$('area').textContent=lastKnownResolvedAddress;return;}
+     if(key===lastKnownAddressKey)return;
+     lastKnownAddressKey=key;
+     const requestId=++lastKnownAddressLookupId;
+     if(!sightingGeocoder)sightingGeocoder=new google.maps.Geocoder();
+     sightingGeocoder.geocode({location:{lat,lng}},(results,status)=>{
+      if(requestId!==lastKnownAddressLookupId || !activeAlert)return;
+      if(status==='OK' && results?.length){
+       const preferred=results.find(r=>r.types.includes('street_address')) ||
+        results.find(r=>r.types.includes('premise')||r.types.includes('intersection')) ||
+        results.find(r=>r.types.includes('route')) || results[0];
+       lastKnownResolvedAddress=preferred.formatted_address || lastKnownAreaFallback;
+       lastKnownResolvedKey=key;
+       $('area').textContent=lastKnownResolvedAddress;
+      }else{
+       $('area').textContent=lastKnownAreaFallback;
+       // Allow a later refresh to retry if the geocoding service was temporarily unavailable.
+       lastKnownAddressKey='';
+      }
+     });
+    }
+    function initSightingPickerMap(){
+     if(!window.google?.maps || !mapCoordinates || $('reportForm').hidden)return;
+     if(!sightingPickerMap){
+      sightingPickerMap=new google.maps.Map($('sightingPickerMap'),{center:mapCoordinates,zoom:14,mapTypeControl:false,streetViewControl:false,fullscreenControl:true,zoomControl:true});
+      sightingPickerMap.addListener('click',event=>{
+       if(!activeAlert||!event.latLng)return;
+       if(!sightingSelectionMarker){
+        sightingSelectionMarker=new google.maps.Marker({map:sightingPickerMap,title:'Selected sighting location',draggable:true,icon:'https://maps.google.com/mapfiles/ms/icons/green-dot.png'});
+        sightingSelectionMarker.addListener('dragend',e=>{if(e.latLng)showSelectedSightingAddress(e.latLng)});
+       }
+       sightingSelectionMarker.setPosition(event.latLng);
+       showSelectedSightingAddress(event.latLng);
+      });
+     }else if(!selectedSightingLocation){sightingPickerMap.setCenter(mapCoordinates)}
+     google.maps.event.trigger(sightingPickerMap,'resize');
+    }
+    function mapApiReady(){initCommunityMap();initSightingPickerMap();showLastKnownAddress()}
+    function updateCommunityMap(a){
+     const lat=Number(a.latitude),lng=Number(a.longitude);
+     if(a.latitude==null||a.longitude==null||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+      document.getElementById('mapStatus').textContent='Location coordinates are not available for this alert.';return;
+     }
+     mapCoordinates={lat,lng};initCommunityMap();showLastKnownAddress();
+     if(!window.google?.maps)document.getElementById('mapStatus').textContent='Loading Google Maps…';
+    }
+
+    const $=id=>document.getElementById(id);
+    const SIGHTINGS_API='https://wanderspectra-alerts.destin-champlin.workers.dev/community-sightings';
+    function clearSightingMarkers(){for(const marker of sightingMarkers)marker.setMap(null);sightingMarkers=[];if(sightingInfoWindow)sightingInfoWindow.close()}
+    function renderSightingMarkers(){
+     clearSightingMarkers();
+     if(!activeAlert||!googleMap||!window.google?.maps)return;
+     if(!sightingInfoWindow)sightingInfoWindow=new google.maps.InfoWindow();
+     for(const sighting of currentSightings){
+      const marker=new google.maps.Marker({position:{lat:sighting.latitude,lng:sighting.longitude},map:googleMap,title:'Reported Sighting',icon:'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'});
+      marker.addListener('click',()=>{
+       const content=document.createElement('div');content.style.cssText='max-width:260px;color:#203849;font:14px Arial,sans-serif';
+       const heading=document.createElement('strong');heading.textContent='Reported Sighting';content.append(heading);
+       for(const [label,value] of [['Location',sighting.locationDescription],['Time',sighting.sightingTime?dateLabel(sighting.sightingTime):''],['Direction',sighting.direction],['Details',sighting.details]]){
+        if(!value)continue;const line=document.createElement('p');line.style.margin='6px 0';const bold=document.createElement('b');bold.textContent=label+': ';line.append(bold,document.createTextNode(value));content.append(line);
+       }
+       sightingInfoWindow.setContent(content);sightingInfoWindow.open({anchor:marker,map:googleMap});
+      });
+      sightingMarkers.push(marker);
+     }
+    }
+    function fitAllAlertPins(){
+     if(!activeAlert||!googleMap||!mapCoordinates||!window.google?.maps)return;
+     const locations=[mapCoordinates,...currentSightings.map(s=>({lat:s.latitude,lng:s.longitude}))];
+     const signature=locations.map(p=>`${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).sort().join('|');
+     if(signature===lastFittedPinsKey)return;
+     lastFittedPinsKey=signature;
+     if(locations.length===1){googleMap.setCenter(locations[0]);googleMap.setZoom(16);return;}
+     const bounds=new google.maps.LatLngBounds();
+     locations.forEach(point=>bounds.extend(point));
+     googleMap.fitBounds(bounds,48);
+     // Keep very close sightings from producing an excessively zoomed-in map.
+     google.maps.event.addListenerOnce(googleMap,'idle',()=>{
+      if(googleMap&&googleMap.getZoom()>16)googleMap.setZoom(16);
+     });
+    }
+    function clearSightings(){sightingsRequestId++;currentSightings=[];clearSightingMarkers();$('sightingsList').replaceChildren();$('sightingsStatus').textContent=''}
+    async function loadSightings(){
+     const requestId=++sightingsRequestId;
+     try{
+      const response=await fetch(SIGHTINGS_API+'?alertId='+encodeURIComponent(alertId),{cache:'no-store'});
+      if(!response.ok)throw new Error('Sightings unavailable');
+      const payload=await response.json();
+      if(requestId!==sightingsRequestId||!activeAlert)return;
+      if(!Array.isArray(payload.sightings))throw new Error('Invalid sightings response');
+      currentSightings=payload.sightings.filter(s=>s&&s.latitude!==null&&s.longitude!==null&&Number.isFinite(Number(s.latitude))&&Number.isFinite(Number(s.longitude))&&Math.abs(Number(s.latitude))<=90&&Math.abs(Number(s.longitude))<=180).map(s=>({...s,latitude:Number(s.latitude),longitude:Number(s.longitude)}));
+      $('sightingsList').replaceChildren();
+      $('sightingsStatus').textContent=currentSightings.length?`${currentSightings.length} reported sighting${currentSightings.length===1?'':'s'}`:'No sightings have been reported yet.';
+      for(const sighting of currentSightings){
+       const card=document.createElement('article');card.className='sighting-item';
+       const heading=document.createElement('strong');heading.textContent='Reported Sighting';card.append(heading);
+       for(const [label,value] of [['Location',sighting.locationDescription],['Time',sighting.sightingTime?dateLabel(sighting.sightingTime):''],['Direction',sighting.direction],['Details',sighting.details]]){
+        if(!value)continue;const line=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';line.append(strong,document.createTextNode(value));card.append(line);
+       }
+       $('sightingsList').append(card);
+      }
+      renderSightingMarkers();
+      fitAllAlertPins();
+     }catch(error){if(requestId===sightingsRequestId&&activeAlert){$('sightingsStatus').textContent='Reported sightings are temporarily unavailable.';}}
+    }
+
+
+    const SUBMIT_API='https://wanderspectra-alerts.destin-champlin.workers.dev/public-submit-sighting';
+    function closeReportForm(){
+     $('reportForm').hidden=true;$('reportButton').textContent='Report a Sighting';selectedSightingLocation=null;locationLookupId++;
+     if(sightingSelectionMarker){sightingSelectionMarker.setMap(null);sightingSelectionMarker=null;}
+     if(sightingPickerMap){sightingPickerMap=null;$('sightingPickerMap').replaceChildren();}
+     $('selectedLocation').textContent='No location selected yet.';
+    }
+    $('reportButton').addEventListener('click',()=>{
+     if(!activeAlert)return;
+     if(!$('reportForm').hidden){closeReportForm();return;}
+     $('reportForm').hidden=false;$('reportButton').textContent='Cancel Report';
+     $('submissionStatus').textContent='';
+     initSightingPickerMap();
+     $('sightingPickerMap').scrollIntoView({behavior:'smooth',block:'center'});
+    });
+    $('reportForm').addEventListener('submit',async event=>{
+     event.preventDefault();if(!activeAlert)return;
+     if(!selectedSightingLocation){$('submissionStatus').textContent='Please click the map in this form to select the sighting location.';return;}
+     const token=window.turnstile?.getResponse?.($('turnstileWidget'));
+     if(!token){$('submissionStatus').textContent='Please complete the security verification.';return;}
+     const when=new Date($('sightingTime').value);
+     if(!Number.isFinite(when.getTime())){$('submissionStatus').textContent='Please select a valid sighting time.';return;}
+     const button=$('submitSighting');button.disabled=true;$('submissionStatus').textContent='Submitting your report…';
+     try{
+      const response=await fetch(SUBMIT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alertId,...selectedSightingLocation,sightingTime:when.toISOString(),direction:$('direction').value,locationDescription:$('locationDescription').value.trim(),details:$('sightingDetails').value.trim(),turnstileToken:token})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'Submission could not be completed.');
+      $('reportForm').reset();closeReportForm();$('submissionStatus').textContent='';
+      $('sightingsStatus').textContent='Sighting submitted. Thank you for helping.';
+      loadSightings();
+     }catch(error){$('submissionStatus').textContent=error.message||'Unable to submit report. Please try again.';}
+     finally{button.disabled=false;window.turnstile?.reset?.($('turnstileWidget'));}
+    });
+
+    const PROFILE_API='https://wanderspectra-alerts.destin-champlin.workers.dev/get-emergency-profile';
+    const PROFILE_FIELDS=[['fullName','Full Name'],['photoUrl','Child Photo'],['preferredName','Preferred Name'],['birthdate','Birthdate'],['height','Height'],['weight','Weight'],['hairColor','Hair Color'],['eyeColor','Eye Color'],['communicationStyle','Communication Style'],['helpfulCommunicationInfo','Helpful Communication Information'],['sensorySensitivities','Sensory Sensitivities'],['elopementTriggers','Elopement Triggers'],['calmingStrategies','Calming Strategies'],['safetyConcerns','Safety Concerns'],['allergies','Allergies'],['medicalConsiderations','Medical Considerations'],['criticalInformation','Critical Information']];
+    let activeAlert=false, profileRequestId=0, selectedSightingLocation=null, sightingSelectionMarker=null, lastAlertStatus=null;
+    function clearProfile(){profileRequestId++;$('profilePanel').hidden=true;$('profileFields').replaceChildren();$('profileError').hidden=true;$('profileError').textContent=''}
+    async function loadProfile(){
+     if(!activeAlert)return;
+     const requestId=++profileRequestId;
+     $('profileError').hidden=true;
+     $('profilePanel').hidden=false;
+     $('profileFields').textContent='Loading child emergency profile…';
+     try{
+      const response=await fetch(PROFILE_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alertId}),cache:'no-store'});
+      if(!response.ok)throw new Error('The emergency profile is unavailable.');
+      const data=await response.json();
+      if(requestId!==profileRequestId||!activeAlert)return;
+      const profile=data.profile;
+      if(!profile||typeof profile!=='object')throw new Error('The emergency profile is unavailable.');
+      const list=document.createElement('dl');list.className='profile-fields';
+      for(const [key,label] of PROFILE_FIELDS){const value=profile[key];if(typeof value!=='string'||!value.trim())continue;
+       const field=document.createElement('div');field.className='profile-field';
+       const dt=document.createElement('dt');dt.textContent=label;
+       const dd=document.createElement('dd');
+       if(key==='photoUrl'){
+        try{const url=new URL(value);if(url.protocol!=='https:')continue;const img=document.createElement('img');img.src=url.href;img.alt='Child profile photo';img.loading='lazy';img.style.cssText='display:block;max-width:260px;width:100%;height:auto;max-height:340px;object-fit:contain;border-radius:12px';img.onerror=()=>{dd.textContent='Photo unavailable';};dd.append(img)}catch{continue}
+       }else{dd.textContent=value;}
+       field.append(dt,dd);list.append(field);
+      }
+      if(!list.children.length){const p=document.createElement('p');p.textContent='No emergency profile details are available.';list.append(p)}
+      $('profileFields').replaceChildren(list);
+     }catch(error){if(requestId===profileRequestId&&activeAlert){$('profileFields').replaceChildren();$('profileError').textContent='The child emergency profile could not be loaded. Please refresh to try again.';$('profileError').hidden=false;}}
+    }
+
+    function fail(message){activeAlert=false;clearSightings();clearProfile();closeReportForm();$('loading').hidden=true;$('alertContent').hidden=true;$('errorMessage').textContent=message;$('errorMessage').hidden=false}
+    function parsedDate(value){if(!value)return null;const raw=typeof value==='object'?(value.seconds!=null?value.seconds*1000:value._seconds!=null?value._seconds*1000:value):value;const d=new Date(raw);return Number.isNaN(d.getTime())?null:d}
+    function dateLabel(value){const d=parsedDate(value);return d?d.toLocaleString():'Unavailable'}
+    function safeLabel(value){const d=parsedDate(value);if(!d)return 'Time unavailable';return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' at '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+
+async function refresh(){
+    if (!alertId) {
+    $('communityHome').hidden = false;
+$('alertShell').hidden = true;
+        $('loading').hidden = true;
+        $('errorMessage').hidden = true;
+        $('alertContent').hidden = true;
+        return;
+    }
+
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(alertId)) {
+        fail('This Community Alert link is invalid.');
+        return;
+    }
+
+    try{const r=await fetch(API+'?alertId='+encodeURIComponent(alertId),{cache:'no-store'});if(!r.ok){fail('This Community Alert is unavailable or has expired.');return}const payload=await r.json();const a=payload.alert;if(!a||!['ACTIVE','RESOLVED'].includes(a.status)){fail('This Community Alert is unavailable.');return}
+    const active=a.status==='ACTIVE';if(!active){activeAlert=false;lastKnownAddressLookupId++;lastKnownAddressKey='';lastKnownResolvedKey='';lastKnownResolvedAddress='';lastFittedPinsKey='';clearSightings();clearProfile();closeReportForm()}else{activeAlert=true}$('alertHeading').innerHTML=active?'Active<br>Community<br>Alert!':'Child<br>Found Safe!';$('childHeading').textContent=(a.childName||'Child')+(active?' is missing!':' has been found safe!');$('childHeading').classList.toggle('resolved-name',!active);$('activeDetails').hidden=!active;$('resolvedDetails').hidden=active;
+    if(active){const area=a.lastKnownArea||'General area unavailable';lastKnownAreaFallback=area;const key=a.latitude+','+a.longitude; if(key===lastKnownResolvedKey && lastKnownResolvedAddress){$('area').textContent=lastKnownResolvedAddress;}else{$('area').textContent=area;}updateCommunityMap(a);$('updatedAt').textContent=dateLabel(a.locationTimestamp||a.updatedAt||a.createdAt);loadSightings();if(lastAlertStatus!=='ACTIVE')loadProfile()}else{$('resolvedAt').textContent=safeLabel(a.resolvedAt)}
+    lastAlertStatus=a.status;$('loading').hidden=true;$('errorMessage').hidden=true;$('alertContent').hidden=false
+    }catch(e){fail('Unable to load this Community Alert. Please try again.')}}
+    refresh();setInterval(refresh,30000);
+</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script><script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBJc9Qe-wb5yc-0BweVsKYbWFfGXKCD9sg&amp;callback=mapApiReady" onerror="document.getElementById('mapStatus').textContent='Google Maps could not load. Check the API key and billing settings.'"></script>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js')
+            .then(registration => {
+                console.log(
+                    'Service worker registered:',
+                    registration.scope
+                );
+            })
+            .catch(error => {
+                console.error(
+                    'Service worker registration failed:',
+                    error
+                );
+            });
+    }
+</script>
+
+</body></html>

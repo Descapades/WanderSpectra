@@ -19,5 +19,7 @@ data class CommunityAlert(
     val longitude: Double? = null,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
-    val resolvedAt: Timestamp? = null
+    val resolvedAt: Timestamp? = null,
+    val approximateLatitude: Double? = null,
+    val approximateLongitude: Double? = null
 )
