@@ -253,7 +253,7 @@ fun SafeZoneScreen(
                                             ) {
                                                 Switch(
                                                     checked = isEnabled,
-                                                    enabled = !updatingMonitoring,
+                                                    enabled = !updatingMonitoring && (zone.scheduleAlwaysOn || zone.scheduleDays.isNotEmpty()),
                                                     onCheckedChange = { enabled ->
                                                         updatingMonitoring = true
 
@@ -334,10 +334,12 @@ fun SafeZoneScreen(
                                                 )
                                             }
                                         }
-                                            if (childMonitoring[child.childId]?.overrideActive == true) {
-                                                ZoneDetail(
-                                                    label = "Override:",
-                                                    value = "Monitoring on by override"
+                                            if (!zone.scheduleAlwaysOn && zone.scheduleDays.isEmpty()) {
+                                                Text(
+                                                    text = "Set schedule days first",
+                                                    color = ZoneRed,
+                                                    fontFamily = Salsa,
+                                                    fontSize = 12.sp
                                                 )
                                             }
                                         }

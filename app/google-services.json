@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "443322839671-phptr70kgoob2nge40lgf4j60utsk5t2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.wanderspectra.app",
+            "certificate_hash": "987c2e3046b8459f7093de73096f4f535dfe3cb1"
+          }
+        },
+        {
           "client_id": "443322839671-hbt8ohs0j6ft7oh4g97ql3omhspf3n9o.apps.googleusercontent.com",
           "client_type": 3
         }
