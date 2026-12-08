@@ -111,6 +111,7 @@ async function getCommunityAlertParticipants(env) {
   const result = await response.json();
   return result.documents || [];
 }
+
 function getEligibleParticipants(
   participants,
   alertLatitude,
@@ -191,6 +192,7 @@ async function sendCommunityAlertNotification(env, fcmToken, alertId) {
   }
   return await response.json();
 }
+
 async function getSightingReport(env, reportId) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(reportId)) {
     throw new Error("Invalid sighting report ID");
@@ -274,16 +276,63 @@ function approximateCoordinate(value) {
 }
 async function publishCommunityAlert(env, alertId) {
     const alert = await getActiveCommunityAlert(env, alertId);
-   const browserDistribution =
-       await distributeBrowserCommunityAlert(env, alert, true);
-   console.log("Browser distribution dry-run results:", browserDistribution);
+    const dryRun = false;
+
+    let browserDistribution;
+
+    try {
+        browserDistribution =
+           await distributeBrowserCommunityAlert(env, alert, dryRun);
+
+       console.log(
+           dryRun
+               ? "Browser distribution dry-run results:"
+               : "Browser distribution live results:",
+           browserDistribution
+       );
+    } catch (error) {
+        console.error(
+            "Browser distribution failed:",
+            error.message
+        );
+
+        browserDistribution = {
+            failed: true,
+            error: "Browser notification distribution could not be completed."
+        };
+    }
+let androidDistribution;
+
+try {
+    androidDistribution =
+        await distributeCommunityAlert(env, alertId, dryRun);
+
+    console.log(
+        "Android distribution results:",
+        androidDistribution
+    );
+} catch (error) {
+    console.error(
+        "Android distribution failed:",
+        error.message
+    );
+
+    androidDistribution = {
+        failed: true,
+        error: "Android notification distribution could not be completed."
+    };
+}
+
     return {
         published: true,
         alreadyExists: true,
         alertId: alert.id,
-        browserDistribution
+        dryRun,
+        browserDistribution,
+        androidDistribution
     };
 }
+
 async function getChildProfileForAlert(env, alertId) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(alertId)) {
     throw new Error("Invalid Community Alert ID");
@@ -414,6 +463,7 @@ async function distributeBrowserCommunityAlert(
         alert.longitude,
         alert.radiusKm
     );
+
     const result = {
         eligibleSubscribers: eligible.length,
         notificationsSent: 0,
@@ -424,8 +474,8 @@ async function distributeBrowserCommunityAlert(
     if (dryRun) {
         return result;
     }
-    for (const subscription of eligible) {
-        const activeSubscription = await env.DB.prepare(`
+   for (const subscription of eligible) {
+            const activeSubscription = await env.DB.prepare(`
             SELECT id
             FROM browser_subscriptions
             WHERE id = ?
@@ -441,7 +491,19 @@ async function distributeBrowserCommunityAlert(
             subscription.id
         );
         if (!claimed) {
-            result.duplicatesSkipped++;
+            const existingDelivery = await env.DB.prepare(`
+                SELECT status
+                FROM web_push_deliveries
+                WHERE alert_id = ?
+                    AND subscription_id = ?
+            `).bind(alert.id, subscription.id).first();
+
+            if (existingDelivery?.status === "SENT") {
+                result.duplicatesSkipped++;
+            } else {
+                result.notificationsFailed++;
+            }
+
             continue;
         }
         let deliveryStatus = "FAILED";
@@ -454,7 +516,12 @@ async function distributeBrowserCommunityAlert(
             deliveryStatus = "SENT";
             result.notificationsSent++;
         } catch (error) {
+            deliveryStatus = error.retryable === true
+                ? "RETRYABLE"
+                : "FAILED";
+
             result.notificationsFailed++;
+
             console.error(
                 "Community Web Push delivery failed:",
                 subscription.id,
@@ -516,9 +583,22 @@ async function sendCommunityWebPush(env, alertId, subscription) {
         );
     }
     if (!response.ok) {
-        throw new Error(
+        const error = new Error(
             "Web Push rejected: " + response.status
         );
+
+        error.pushStatus = response.status;
+       const retryAfter = response.headers.get("Retry-After");
+
+       error.retryable =
+           response.status === 429 &&
+           (
+               retryAfter === null ||
+               (/^\d+$/.test(retryAfter.trim()) &&
+                   Number(retryAfter) <= 60)
+           );
+
+        throw error;
     }
     return true;
 }
@@ -526,17 +606,20 @@ async function deactivateBrowserSubscription(env, subscriptionId) {
     await env.DB.prepare(`
         UPDATE browser_subscriptions
         SET opted_in = 0,
+            deactivation_reason = 'EXPIRED',
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
+            AND opted_in = 1
     `).bind(subscriptionId).run();
 }
+
 async function updateWebPushDeliveryStatus(
     env,
     alertId,
     subscriptionId,
     status
 ) {
-    if (!["SENT", "FAILED"].includes(status)) {
+    if (!["SENT", "FAILED", "RETRYABLE"].includes(status)) {
         throw new Error("Invalid Web Push delivery status");
     }
     await env.DB.prepare(`
@@ -557,12 +640,21 @@ async function claimWebPushDelivery(env, alertId, subscriptionId) {
         INSERT INTO web_push_deliveries (
             alert_id,
             subscription_id,
-            status
+            status,
+            attempt_count
         )
-        VALUES (?, ?, 'PENDING')
+        VALUES (?, ?, 'PENDING', 1)
         ON CONFLICT (alert_id, subscription_id)
-        DO NOTHING
+        DO UPDATE SET
+            status = 'PENDING',
+            attempt_count = attempt_count + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE web_push_deliveries.status = 'RETRYABLE'
+            AND web_push_deliveries.attempt_count < 3
+            AND web_push_deliveries.updated_at
+                <= datetime('now', '-60 seconds')
     `).bind(alertId, subscriptionId).run();
+
     return result.meta.changes === 1;
 }
 async function getEligibleBrowserSubscribers(
@@ -573,22 +665,20 @@ async function getEligibleBrowserSubscribers(
 ) {
     const result = await env.DB.prepare(`
         SELECT id, endpoint, p256dh, auth,
-               latitude, longitude, location_updated_at
+               latitude, longitude
         FROM browser_subscriptions
         WHERE opted_in = 1
     `).all();
-    const now = Date.now();
-    const maxLocationAgeMs = 24 * 60 * 60 * 1000;
+
     return (result.results || []).filter(subscription => {
         if (subscription.latitude == null ||
             subscription.longitude == null) {
             return false;
         }
+
         const latitude = Number(subscription.latitude);
         const longitude = Number(subscription.longitude);
-        const locationTimestamp =
-            Date.parse(subscription.location_updated_at);
-        const locationAge = now - locationTimestamp;
+
         if (
             !subscription.endpoint ||
             !subscription.p256dh ||
@@ -598,22 +688,53 @@ async function getEligibleBrowserSubscribers(
             latitude < -90 ||
             latitude > 90 ||
             longitude < -180 ||
-            longitude > 180 ||
-            !Number.isFinite(locationTimestamp) ||
-            locationAge < 0 ||
-            locationAge > maxLocationAgeMs
+            longitude > 180
         ) {
             return false;
         }
+
         const distanceKm = calculateDistanceKm(
             latitude,
             longitude,
             alertLatitude,
             alertLongitude
         );
+
         return distanceKm <= radiusKm;
     });
 }
+
+async function claimAndroidPushDelivery(env, alertId, participantId) {
+    const result = await env.DB.prepare(`
+        INSERT INTO android_push_deliveries (
+            alert_id,
+            participant_id,
+            status
+        )
+        VALUES (?, ?, 'PENDING')
+        ON CONFLICT (alert_id, participant_id) DO NOTHING
+    `).bind(alertId, participantId).run();
+
+    return result.meta.changes === 1;
+}
+
+async function updateAndroidPushDeliveryStatus(
+    env, alertId, participantId, status
+) {
+    if (!["SENT", "FAILED"].includes(status)) {
+        throw new Error("Invalid Android delivery status");
+    }
+
+    await env.DB.prepare(`
+        UPDATE android_push_deliveries
+        SET status = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE alert_id = ?
+            AND participant_id = ?
+            AND status = 'PENDING'
+    `).bind(status, alertId, participantId).run();
+}
+
 async function distributeCommunityAlert(env, alertId, dryRun = true) {
   const alert = await getActiveCommunityAlert(env, alertId);
   const participants = await getCommunityAlertParticipants(env);
@@ -623,20 +744,104 @@ async function distributeCommunityAlert(env, alertId, dryRun = true) {
     alert.longitude,
     alert.radiusKm
   );
-  if (dryRun) {
-    return {
-      mode: "dry-run",
+  const result = {
+      mode: dryRun ? "dry-run" : "live",
       alertId,
       totalParticipants: participants.length,
       eligibleParticipants: eligible.length,
       notificationsSent: 0,
-      privacyVerified: true,
-      message: "No notifications sent during dry run."
-    };
+      notificationsFailed: 0,
+      duplicatesSkipped: 0,
+      optedOutSkipped: 0,
+      privacyVerified: true
+  };
+  if (dryRun) {
+      return result;
   }
-  // Live delivery remains disabled until the  // authenticated endpoint and duplicate-send  // protection are implemented.
-  throw new Error("Live distribution is not enabled.");
+  for (const participant of eligible) {
+      const participantId = participant.name?.split("/").pop();
+          if (!participantId) {
+          result.notificationsFailed++;
+          continue;
+      }
+
+      const currentParticipants =
+          await getCommunityAlertParticipants(env);
+
+      const currentParticipant = currentParticipants.find(
+          document => document.name === participant.name
+      );
+
+      const currentAlert =
+          await getActiveCommunityAlert(env, alertId);
+
+      const stillEligible = currentParticipant &&
+          getEligibleParticipants(
+              [currentParticipant],
+              currentAlert.latitude,
+              currentAlert.longitude,
+              currentAlert.radiusKm
+          ).length === 1;
+
+      if (!stillEligible) {
+          result.optedOutSkipped++;
+          continue;
+      }
+
+      const claimed = await claimAndroidPushDelivery(
+          env,
+          alertId,
+          participantId
+      );
+
+      if (!claimed) {
+          const existingDelivery = await env.DB.prepare(`
+              SELECT status
+              FROM android_push_deliveries
+              WHERE alert_id = ?
+                  AND participant_id = ?
+          `).bind(alertId, participantId).first();
+
+          if (existingDelivery?.status === "SENT") {
+              result.duplicatesSkipped++;
+          } else {
+              result.notificationsFailed++;
+          }
+
+          continue;
+      }
+
+      let deliveryStatus = "FAILED";
+
+      try {
+          await sendCommunityAlertNotification(
+              env,
+              currentParticipant.fields.fcmToken.stringValue,
+              alertId
+          );
+
+          deliveryStatus = "SENT";
+          result.notificationsSent++;
+      } catch (error) {
+          result.notificationsFailed++;
+
+          console.error(
+              "Android Community Alert delivery failed:",
+              error.message
+          );
+      }
+
+      await updateAndroidPushDeliveryStatus(
+          env,
+          alertId,
+          participantId,
+          deliveryStatus
+      );
+  }
+
+  return result;
 }
+
 async function verifyFirebaseUser(request, env) {
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
@@ -880,19 +1085,34 @@ if (url.pathname === "/test-web-push") {
           { status: 400, headers }
       );
   }
-  const subscription = await env.DB.prepare(`
-      SELECT id, endpoint, p256dh, auth
-      FROM browser_subscriptions
-      WHERE id = ?
-        AND firebase_uid = ?
-        AND opted_in = 1
-  `).bind(subscriptionId, uid).first();
-if (!subscription) {
-    return Response.json(
-        { error: "Subscription not found" },
-        { status: 404, headers }
-    );
-}
+ const subscription = await env.DB.prepare(`
+     SELECT id, endpoint, p256dh, auth,
+            opted_in, deactivation_reason
+     FROM browser_subscriptions
+     WHERE id = ?
+         AND firebase_uid = ?
+ `).bind(subscriptionId, uid).first();
+
+ if (
+     subscription?.opted_in === 0 &&
+     subscription?.deactivation_reason === "EXPIRED"
+ ) {
+     return Response.json(
+         {
+             error: "Your notification subscription has expired. Please enable notifications again.",
+             code: "SUBSCRIPTION_EXPIRED"
+         },
+         { status: 410, headers }
+     );
+ }
+
+ if (!subscription || subscription.opted_in !== 1) {
+     return Response.json(
+         { error: "Subscription not found" },
+         { status: 404, headers }
+     );
+ }
+
 const vapid = {
     subject: env.VAPID_SUBJECT,
     publicKey: env.VAPID_PUBLIC_KEY,
@@ -949,15 +1169,29 @@ try {
 }
 let pushResponse;
 try {
-    pushResponse = await fetch(
-        pushSubscription.endpoint,
-        pushPayload
-    );
+   pushResponse = await fetch(
+       pushSubscription.endpoint,
+       {
+           ...pushPayload,
+           redirect: "manual"
+       }
+   );
 } catch (error) {
     console.error("Web Push delivery failed:", error);
     return Response.json(
         { error: "Unable to contact the push service" },
         { status: 502, headers }
+    );
+}
+if (pushResponse.status === 404 || pushResponse.status === 410) {
+    await deactivateBrowserSubscription(env, subscription.id);
+
+    return Response.json(
+        {
+            error: "Your notification subscription has expired. Please enable notifications again.",
+            code: "SUBSCRIPTION_EXPIRED"
+        },
+        { status: 410, headers }
     );
 }
 if (!pushResponse.ok) {
@@ -1034,9 +1268,11 @@ if (url.pathname === "/unsubscribe-web-push") {
         }
         await env.DB.prepare(`
             UPDATE browser_subscriptions
-            SET opted_in = 0
+            SET opted_in = 0,
+                deactivation_reason = 'UNSUBSCRIBED',
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
-            AND firebase_uid = ?
+                AND firebase_uid = ?
         `).bind(subscriptionId, uid).run();
         return Response.json(
             { success: true },
@@ -1097,24 +1333,208 @@ if (url.pathname === "/web-push-status") {
                 { status: 400, headers }
             );
         }
-        const subscription = await env.DB.prepare(`
-            SELECT id
-            FROM browser_subscriptions
-            WHERE endpoint = ?
-                AND firebase_uid = ?
-                AND opted_in = 1
-        `).bind(endpoint, uid).first();
-        return Response.json(
-            {
-                subscribed: Boolean(subscription),
-                subscriptionId: subscription?.id ?? null
-            },
-            { headers }
-        );
+       const subscription = await env.DB.prepare(`
+           SELECT id, community_label, opted_in, deactivation_reason
+           FROM browser_subscriptions
+           WHERE endpoint = ?
+               AND firebase_uid = ?
+       `).bind(endpoint, uid).first();
+
+       const isSubscribed = subscription?.opted_in === 1;
+
+       const isExpired =
+           subscription?.opted_in === 0 &&
+           subscription?.deactivation_reason === "EXPIRED";
+
+       return Response.json(
+           {
+               subscribed: isSubscribed,
+               expired: isExpired,
+               subscriptionId: isSubscribed ? subscription.id : null,
+               communityLabel: isSubscribed ? subscription.community_label : null
+           },
+           { headers }
+       );
     } catch (error) {
         console.error("Subscription status check failed:", error.message);
         return Response.json(
             { error: "Unable to check subscription status" },
+            { status: 500, headers }
+        );
+    }
+}
+
+if (url.pathname === "/search-community-location") {
+    const origin = request.headers.get("Origin");
+
+    const allowedOrigins = [
+        "https://wanderspectra-community.pages.dev",
+        "http://localhost:8000"
+    ];
+
+    if (!allowedOrigins.includes(origin)) {
+        return Response.json(
+            { error: "Origin not allowed" },
+            { status: 403 }
+        );
+    }
+
+    const headers = {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Cache-Control": "no-store",
+        "Vary": "Origin"
+    };
+
+    if (request.method === "OPTIONS") {
+        return new Response(null, {
+            status: 204,
+            headers
+        });
+    }
+
+    if (request.method !== "POST") {
+        return Response.json(
+            { error: "Method not allowed" },
+            { status: 405, headers }
+        );
+    }
+
+    let uid;
+
+    try {
+        uid = await verifyCommunitySubscriber(request, env);
+    } catch {
+        return Response.json(
+            { error: "Unauthorized" },
+            { status: 401, headers }
+        );
+    }
+
+    let body;
+
+    try {
+        body = await request.json();
+    } catch {
+        return Response.json(
+            { error: "Invalid JSON" },
+            { status: 400, headers }
+        );
+    }
+
+    const query = typeof body?.query === "string"
+        ? body.query.trim()
+        : "";
+
+    if (query.length < 2 || query.length > 150) {
+        return Response.json(
+            { error: "Invalid location search" },
+            { status: 400, headers }
+        );
+    }
+
+    if (!env.GEOAPIFY_API_KEY) {
+        return Response.json(
+            { error: "Location search is unavailable" },
+            { status: 503, headers }
+        );
+    }
+
+    try {
+    const now = Date.now();
+
+    const rateLimitResult = await env.DB.prepare(`
+        INSERT INTO community_location_search_limits (
+            firebase_uid,
+            last_search_at
+        )
+        VALUES (?, ?)
+        ON CONFLICT(firebase_uid) DO UPDATE SET
+            last_search_at = excluded.last_search_at
+        WHERE last_search_at <= excluded.last_search_at - 5000
+    `).bind(uid, now).run();
+
+    if (rateLimitResult.meta?.changes !== 1) {
+        return Response.json(
+            { error: "Please wait five seconds before searching again." },
+            { status: 429, headers }
+        );
+    }
+
+    const usageDate = new Date().toISOString().slice(0, 10);
+
+    const dailyLimitResult = await env.DB.prepare(`
+        INSERT INTO community_location_daily_usage (
+            usage_date,
+            search_count
+        )
+        VALUES (?, 1)
+        ON CONFLICT(usage_date) DO UPDATE SET
+            search_count = search_count + 1
+        WHERE search_count < 2500
+    `).bind(usageDate).run();
+
+    if (dailyLimitResult.meta?.changes !== 1) {
+        return Response.json(
+            {
+                error: "The daily location search limit has been reached. Please try again tomorrow or use your current location."
+            },
+            { status: 429, headers }
+        );
+    }
+        const searchUrl = new URL(
+            "https://api.geoapify.com/v1/geocode/search"
+        );
+
+        searchUrl.searchParams.set("text", query);
+        searchUrl.searchParams.set("filter", "countrycode:us");
+        searchUrl.searchParams.set("limit", "5");
+        searchUrl.searchParams.set("format", "json");
+        searchUrl.searchParams.set("apiKey", env.GEOAPIFY_API_KEY);
+
+        const response = await fetch(searchUrl.toString(), {
+            redirect: "manual"
+        });
+
+        if (!response.ok) {
+            return Response.json(
+                { error: "Location search service unavailable" },
+                { status: 502, headers }
+            );
+        }
+
+        const data = await response.json();
+
+        const results = (data.results || [])
+            .filter(result =>
+             ["city", "suburb", "district", "postcode", "village", "town", "hamlet"]
+                    .includes(result.result_type) &&
+                typeof result.formatted === "string" &&
+                result.country_code === "us" &&
+                Number.isFinite(result.lat) &&
+                Number.isFinite(result.lon) &&
+                result.lat >= -90 &&
+                result.lat <= 90 &&
+                result.lon >= -180 &&
+                result.lon <= 180
+            )
+            .map(result => ({
+                label: result.formatted,
+                latitude: result.lat,
+                longitude: result.lon
+            }));
+
+        return Response.json(
+            { results },
+            { headers }
+        );
+
+    } catch {
+        console.error("Community location search failed");
+
+        return Response.json(
+            { error: "Unable to search community locations" },
             { status: 500, headers }
         );
     }
@@ -1177,7 +1597,10 @@ if (url.pathname === "/update-web-push-location") {
     const subscriptionId = body?.subscriptionId;
     const latitude = body?.latitude;
     const longitude = body?.longitude;
-
+const communityLabel =
+    typeof body?.communityLabel === "string"
+        ? body.communityLabel.trim()
+        : null;
     if (
         typeof subscriptionId !== "string" ||
         !subscriptionId ||
@@ -1189,7 +1612,11 @@ if (url.pathname === "/update-web-push-location") {
         latitude < -90 ||
         latitude > 90 ||
         longitude < -180 ||
-        longitude > 180
+        longitude > 180 ||
+        (
+            communityLabel !== null &&
+            (communityLabel.length === 0 || communityLabel.length > 300)
+        )
     ) {
         return Response.json(
             { error: "Invalid location update details" },
@@ -1204,6 +1631,7 @@ if (url.pathname === "/update-web-push-location") {
             UPDATE browser_subscriptions
             SET latitude = ?,
                 longitude = ?,
+                community_label = ?,
                 location_updated_at = ?,
                 updated_at = ?
             WHERE id = ?
@@ -1212,6 +1640,7 @@ if (url.pathname === "/update-web-push-location") {
         `).bind(
             latitude,
             longitude,
+            communityLabel,
             now,
             now,
             subscriptionId,
@@ -1248,7 +1677,7 @@ if (url.pathname === "/register-web-push") {
     if (!allowedOrigins.includes(origin)) {
         return Response.json(
             { error: "Origin not allowed" },
-            { status: 403, headers }
+            { status: 403 }
         );
     }
     const headers = {
@@ -1351,6 +1780,10 @@ new TextDecoder("utf-8", {
         const auth = subscription?.keys?.auth;
         const latitude = body?.latitude;
         const longitude = body?.longitude;
+        const communityLabel =
+            typeof body?.communityLabel === "string"
+                ? body.communityLabel.trim()
+                : null;
 let validPushEndpoint = false;
 try {
     const pushUrl = new URL(endpoint);
@@ -1400,7 +1833,11 @@ const valid =
     Number.isFinite(longitude) &&
     longitude >= -180 &&
     longitude <= 180 &&
-    body?.optedIn === true;
+    body?.optedIn === true &&
+    (
+        communityLabel === null ||
+        (communityLabel.length > 0 && communityLabel.length <= 300)
+    );
         if (!valid) {
             return Response.json(
                 { error: "Invalid subscription details" },
@@ -1411,19 +1848,21 @@ const valid =
         const dbResult = await env.DB.prepare(`
             INSERT INTO browser_subscriptions (
                 id, firebase_uid, endpoint, p256dh, auth,
-                latitude, longitude, location_updated_at,
+                latitude, longitude, community_label, location_updated_at,
                 opted_in, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT(endpoint) DO UPDATE SET
                 firebase_uid = excluded.firebase_uid,
                 p256dh = excluded.p256dh,
                 auth = excluded.auth,
                 latitude = excluded.latitude,
                 longitude = excluded.longitude,
-                location_updated_at = excluded.location_updated_at,
-                opted_in = 1,
-                updated_at = excluded.updated_at
+                community_label = excluded.community_label,
+               location_updated_at = excluded.location_updated_at,
+               opted_in = 1,
+               deactivation_reason = NULL,
+               updated_at = excluded.updated_at
             WHERE browser_subscriptions.firebase_uid = excluded.firebase_uid
         `).bind(
             crypto.randomUUID(),
@@ -1433,6 +1872,7 @@ const valid =
             auth,
             latitude,
             longitude,
+            communityLabel,
             now,
             now,
             now
@@ -1594,6 +2034,12 @@ if (
   const caregiverId = await verifyFirebaseUser(request, env);
   const body = await request.json();
   const alertId = body.alertId;
+  if (body.distributeNotifications !== true) {
+      return Response.json(
+          { error: "Explicit notification distribution request required" },
+          { status: 400 }
+      );
+  }
   if (
   typeof alertId !== "string" ||
   !/^[A-Za-z0-9_-]{1,128}$/.test(alertId)
@@ -1854,164 +2300,7 @@ if (
     );
   }
 }
-    if (url.pathname === "/test-firebase" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  try {
-    await getFirebaseAccessToken(env);
-    return Response.json({
-      firebase: "connected",
-      authentication: "successful"
-    });
-  } catch (error) {
-    return Response.json(
-      { firebase: "connection failed" },
-      { status: 500 }
-    );
-  }
-}
-if (url.pathname === "/test-distance" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  const distanceKm = calculateDistanceKm(
-    37.4219983, -122.084,
-    37.4229983, -122.084
-  );
-  return Response.json({
-    distanceKm: Number(distanceKm.toFixed(3)),
-    withinOneKilometer: distanceKm <= 1
-  });
-}
-if (url.pathname === "/test-firestore" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  try {
-    const participants = await getCommunityAlertParticipants(env);
-    return Response.json({
-      firestore: "connected",
-      participantCount: participants.length
-    });
-  } catch (error) {
-    return Response.json(
-      {
-        firestore: "connection failed",
-        status: 500
-      },
-      { status: 500 }
-    );
-  }
-}
-if (url.pathname === "/test-eligibility" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  const now = new Date().toISOString();
-  const makeParticipant = (latitude, longitude, optedIn = true) => ({
-    fields: {
-      optedIn: { booleanValue: optedIn },
-      fcmToken: { stringValue: "test-token" },
-      latitude: { doubleValue: latitude },
-      longitude: { doubleValue: longitude },
-      locationUpdatedAt: { timestampValue: now }
-    }
-  });
-  const testParticipants = [
-    makeParticipant(37.422, -122.084),
-    makeParticipant(37.423, -122.084),
-    makeParticipant(40.7128, -74.006),
-    makeParticipant(37.422, -122.084, false)
-  ];
-  const eligible = getEligibleParticipants(
-    testParticipants,
-    37.422,
-    -122.084,
-    1
-  );
-  return Response.json({
-    totalParticipants: testParticipants.length,
-    eligibleParticipants: eligible.length,
-    passed: eligible.length === 2
-  });
-}
-if (url.pathname === "/test-firestore-eligibility" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  try {
-    const participants = await getCommunityAlertParticipants(env);
-    const eligible = getEligibleParticipants(
-      participants,
-      37.422,
-      -122.084,
-      1
-    );
-    return Response.json({
-      firestore: "connected",
-      totalParticipants: participants.length,
-      eligibleParticipants: eligible.length
-    });
-  } catch (error) {
-    return Response.json(
-      { error: "Eligibility test failed" },
-      { status: 500 }
-    );
-  }
-}
-if (url.pathname === "/test-active-alert" && request.method === "GET") {
-  const providedSecret = request.headers.get("X-Test-Secret");
-  if (!env.FIREBASE_TEST_SECRET ||
-      providedSecret !== env.FIREBASE_TEST_SECRET) {
-    return Response.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-  try {
-    const alert = await getActiveCommunityAlert(
-      env,
-      "HZY8U2blOYGUc5dWRiac"
-    );
-    return Response.json({
-      alertFound: true,
-      active: true,
-      radiusKm: alert.radiusKm
-    });
- } catch (error) {
-  console.error("Active alert test failed:", error.message);
-  return Response.json(
-    { error: "Unable to retrieve active alert" },
-    { status: 500 }
-  );
-}
-}
+
 if (
   url.pathname === "/test-fcm-delivery" &&
   request.method === "POST"

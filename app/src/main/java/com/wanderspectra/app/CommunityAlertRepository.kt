@@ -135,24 +135,22 @@ class CommunityAlertRepository {
             document.id
         }.await()
 
-        check(publishAlert(document.id)) {
-            "Community Alert was saved, but public publishing failed."
-        }
-
         return document.id
     }
 
-    private suspend fun publishAlert(alertId: String): Boolean =
+    suspend fun publishAlert(
+        alertId: String
+    ): CommunityAlertPublicationResult? =
         withContext(Dispatchers.IO) {
             val user = FirebaseAuth.getInstance().currentUser
-                ?: return@withContext false
+                ?:return@withContext null
 
             val token = try {
                 com.google.android.gms.tasks.Tasks.await(
                     user.getIdToken(false)
-                ).token ?: return@withContext false
+                ).token ?: return@withContext null
             } catch (e: Exception) {
-                return@withContext false
+                return@withContext null
             }
 
             var connection: HttpURLConnection? = null
@@ -170,20 +168,87 @@ class CommunityAlertRepository {
 
                 val body = JSONObject()
                     .put("alertId", alertId)
+                    .put("distributeNotifications", true)
                     .toString()
 
                 connection.outputStream.use {
                     it.write(body.toByteArray(Charsets.UTF_8))
                 }
 
-                connection.responseCode in 200..299
+                val responseCode = connection.responseCode
+
+                if (responseCode !in 200..299) {
+                    return@withContext null
+                }
+
+                val response = connection.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+
+                val result = JSONObject(response)
+
+                if (!result.has("dryRun") || result.isNull("dryRun")) {
+                    return@withContext null
+                }
+
+                val dryRun = result.getBoolean("dryRun")
+
+                if (!result.optBoolean("published", false)) {
+                    return@withContext null
+                }
+
+                val browserDistribution = result.optJSONObject("browserDistribution")
+                    ?: return@withContext null
+
+                if (browserDistribution.optBoolean("failed", false)) {
+                    return@withContext null
+                }
+
+                if (browserDistribution.optInt("notificationsFailed", -1) != 0) {
+                    return@withContext null
+                }
+
+                val androidDistribution = result.optJSONObject("androidDistribution")
+                    ?: return@withContext null
+
+                if (androidDistribution.optBoolean("failed", false)) {
+                    return@withContext null
+                }
+
+                if (androidDistribution.optInt("notificationsFailed", -1) != 0) {
+                    return@withContext null
+                }
+
+                android.util.Log.i(
+                    "CommunityAlert",
+                    if (dryRun) {
+                        "Community Alert distribution simulation completed."
+                    } else {
+                        "Community Alert distribution completed."
+                    }
+                )
+
+                CommunityAlertPublicationResult(
+                    alertId = alertId,
+                    dryRun = dryRun,
+                    eligibleSubscribers = browserDistribution.getInt("eligibleSubscribers"),
+                    notificationsSent = browserDistribution.getInt("notificationsSent"),
+                    notificationsFailed = browserDistribution.getInt("notificationsFailed"),
+                    duplicatesSkipped = browserDistribution.getInt("duplicatesSkipped"),
+                    optedOutSkipped = browserDistribution.getInt("optedOutSkipped"),
+                    eligibleAndroidParticipants = androidDistribution.getInt("eligibleParticipants"),
+                    androidNotificationsSent = androidDistribution.getInt("notificationsSent"),
+                    androidNotificationsFailed = androidDistribution.getInt("notificationsFailed"),
+                    androidDuplicatesSkipped = androidDistribution.getInt("duplicatesSkipped"),
+                    androidOptedOutSkipped = androidDistribution.getInt("optedOutSkipped")
+                )
             } catch (e: Exception) {
                 android.util.Log.e(
                     "CommunityAlert",
                     "Unable to publish Community Alert",
                     e
                 )
-                false
+                null
             } finally {
                 connection?.disconnect()
             }

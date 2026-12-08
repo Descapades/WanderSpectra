@@ -1,7 +1,5 @@
 package com.wanderspectra.app
 
-import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -14,20 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,24 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.wanderspectra.app.ui.theme.ButtonBlue
-import com.wanderspectra.app.ui.theme.ButtonYellow
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
-import com.wanderspectra.app.ui.theme.SafeMint
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.text.style.TextAlign
-import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
 import androidx.compose.ui.graphics.Color
 
@@ -73,8 +58,6 @@ fun AlertNotificationsContent() {
     var lowBatteryAlertEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isLowBatteryAlertEnabled(context)) }
     var safetyCircleUpdatesEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isSafetyCircleUpdatesEnabled(context)) }
     var communitySightingsEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isCommunitySightingsEnabled(context)) }
-    var soundEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isSoundEnabled(context)) }
-    var vibrationEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isVibrationEnabled(context)) }
 
 
     DisposableEffect(lifecycleOwner) {
@@ -471,81 +454,7 @@ fun AlertNotificationsContent() {
                             modifier = Modifier.weight(1f)
                         )
                     }
-
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = "Notification Preferences",
-                        color = PrimaryBlue,
-                        fontFamily = TanSongbird,
-                        fontSize = 16.sp,
-                        textAlign = TextAlign.Left,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = soundEnabled,
-                            onCheckedChange = { enabled ->
-                                soundEnabled = enabled
-                                CaregiverNotificationPreferences.setSoundEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = PrimaryBlue,
-                                checkedBorderColor = PrimaryBlue,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = EmergencyRed.copy(alpha = 0.35f),
-                                uncheckedBorderColor = EmergencyRed
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Text(
-                            text = "Sound",
-                            color = PrimaryBlue,
-                            fontFamily = Salsa,
-                            fontSize = 18.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = vibrationEnabled,
-                            onCheckedChange = { enabled ->
-                                vibrationEnabled = enabled
-                                CaregiverNotificationPreferences.setVibrationEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = PrimaryBlue,
-                                checkedBorderColor = PrimaryBlue,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = EmergencyRed.copy(alpha = 0.35f),
-                                uncheckedBorderColor = EmergencyRed
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Text(
-                            text = "Vibration",
-                            color = PrimaryBlue,
-                            fontFamily = Salsa,
-                            fontSize = 18.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                 }
             }
         }

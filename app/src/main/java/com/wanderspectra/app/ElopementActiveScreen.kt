@@ -40,7 +40,8 @@ fun ElopementActiveContent(
     onNotifySafetyCircle: (() -> Unit)? = null,
     onCommunity: (() -> Unit)? = null,
     safetyCircleNotified: Boolean = false,
-    communityAlertIssued: Boolean = false
+    communityAlertIssued: Boolean = false,
+    communityAlertStatus: String = ""
 ) {
     var isWatchConnected by remember(childId) { mutableStateOf(false) }
     var watchBatteryLevel by remember(childId) { mutableIntStateOf(-1) }
@@ -241,16 +242,20 @@ fun ElopementActiveContent(
                 text = if (communityAlertIssued) {
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = PrimaryBlue)) {
-                            append("Community Alert Issued   ")
-                        }
-                        withStyle(SpanStyle(color = SafeMint)) {
-                            append("✓ ")
+                            append(
+                                communityAlertStatus.ifBlank {
+                                    "Community Alert publication recorded. Notification delivery unconfirmed."
+                                }
+                            )
+                            append("   ")
                         }
                     }
                 } else {
                     AnnotatedString(
-                        "Share $childName's missing-child information " +
-                                "with nearby participating WanderSpectra users."
+                        communityAlertStatus.ifBlank {
+                            "Share $childName's missing-child information " +
+                                    "with nearby participating WanderSpectra users."
+                        }
                     )
                 },
                 color = PrimaryBlue,
