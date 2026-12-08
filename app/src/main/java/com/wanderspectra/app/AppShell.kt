@@ -73,6 +73,7 @@ enum class AppDestination {
     WEARABLE_SETTINGS,
     ALERT_NOTIFICATIONS,
     PRIVACY_PERMISSIONS,
+    SHARE_WANDERSPECTRA,
     HELP_ABOUT,
     CHILD_MISSING,
     ELOPEMENT_MODE,
@@ -458,6 +459,7 @@ fun AppShell(
 
                             AppDestination.ALERT_NOTIFICATIONS -> AlertNotificationsContent()
                             AppDestination.PRIVACY_PERMISSIONS -> PrivacyPermissionsContent()
+                            AppDestination.SHARE_WANDERSPECTRA -> ShareWanderSpectraContent()
                             AppDestination.HELP_ABOUT -> HelpAboutContent()
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
                                 childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
@@ -1217,6 +1219,7 @@ fun SettingsMenu(
         SettingsMenuItem("Wearable Settings") { onDestinationSelected(AppDestination.WEARABLE_SETTINGS) }
         SettingsMenuItem("Alert & Notifications") { onDestinationSelected(AppDestination.ALERT_NOTIFICATIONS) }
         SettingsMenuItem("Privacy & Permissions") { onDestinationSelected(AppDestination.PRIVACY_PERMISSIONS) }
+        SettingsMenuItem("Share WanderSpectra") { onDestinationSelected(AppDestination.SHARE_WANDERSPECTRA) }
         SettingsMenuItem("Help & About") { onDestinationSelected(AppDestination.HELP_ABOUT) }
         SettingsMenuItem("Sign Out") {
             FirebaseAuth.getInstance().signOut()
