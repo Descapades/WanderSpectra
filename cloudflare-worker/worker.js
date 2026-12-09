@@ -2415,6 +2415,41 @@ if (
     { status: 400 }
   );
 }
+if (alertFields.communityPublished?.booleanValue !== true) {
+    const publicationResponse = await fetch(
+        `https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents:commit`,
+        {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                writes: [{
+                    update: {
+                        name: alertDocument.name,
+                        fields: {
+                            communityPublished: { booleanValue: true }
+                        }
+                    },
+                    updateMask: {
+                        fieldPaths: ["communityPublished"]
+                    },
+                    currentDocument: {
+                        updateTime: alertDocument.updateTime
+                    }
+                }]
+            })
+        }
+    );
+
+    if (!publicationResponse.ok) {
+        return Response.json(
+            { error: "Unable to mark Community Alert as published" },
+            { status: 500 }
+        );
+    }
+}
 const result = await publishCommunityAlert(env, alertId);
 return Response.json({
   success: true,
@@ -2876,10 +2911,11 @@ if (
       const fields = result.document?.fields;
       const resolvedAt = fields?.resolvedAt?.timestampValue;
       if (
-        fields?.status?.stringValue !== "RESOLVED" ||
-        !resolvedAt
+          fields?.status?.stringValue !== "RESOLVED" ||
+          fields?.communityPublished?.booleanValue !== true ||
+          !resolvedAt
       ) {
-        return false;
+          return false;
       }
       const resolvedTime = Date.parse(resolvedAt);
       return (
