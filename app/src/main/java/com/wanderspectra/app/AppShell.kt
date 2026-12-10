@@ -512,7 +512,9 @@ fun AppShell(
                                 locationChangeBlocked = incidentBusy || openIncidentId != null
                             )
                             AppDestination.SHARE_WANDERSPECTRA -> ShareWanderSpectraContent()
-                            AppDestination.HELP_ABOUT -> HelpAboutContent()
+                            AppDestination.HELP_ABOUT -> HelpAboutContent(
+                                onTopicVisibilityChanged = { helpTopicOpen = it }
+                            )
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
                                 childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
                                     .orEmpty(),
@@ -976,56 +978,58 @@ fun AppShell(
                                 Spacer(modifier = Modifier.weight(1f))
                             }
 
-                            androidx.compose.material3.TextButton(
-                                onClick = {
-                                    when {
-                                        currentDestination == AppDestination.COMMUNITY &&
-                                                communityCanGoBack &&
-                                                communityBackHandler != null -> {
-                                            communityBackHandler?.invoke()
-                                        }
+                            if (currentDestination != AppDestination.HELP_ABOUT || !helpTopicOpen) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        when {
+                                            currentDestination == AppDestination.COMMUNITY &&
+                                                    communityCanGoBack &&
+                                                    communityBackHandler != null -> {
+                                                communityBackHandler?.invoke()
+                                            }
 
-                                        currentDestination == AppDestination.SAFETY_CIRCLE &&
-                                                safetyCircleCanGoBack &&
-                                                safetyCircleBackHandler != null -> {
-                                            safetyCircleBackHandler?.invoke()
-                                        }
+                                            currentDestination == AppDestination.SAFETY_CIRCLE &&
+                                                    safetyCircleCanGoBack &&
+                                                    safetyCircleBackHandler != null -> {
+                                                safetyCircleBackHandler?.invoke()
+                                            }
 
-                                        currentDestination == AppDestination.HISTORY &&
-                                                selectedIncidentReport != null -> {
-                                            if (incidentReportCanGoBack) {
-                                                incidentReportBackHandler?.invoke()
-                                            } else {
-                                                selectedIncidentReport = null
+                                            currentDestination == AppDestination.HISTORY &&
+                                                    selectedIncidentReport != null -> {
+                                                if (incidentReportCanGoBack) {
+                                                    incidentReportBackHandler?.invoke()
+                                                } else {
+                                                    selectedIncidentReport = null
+                                                }
+                                            }
+
+                                            currentDestination == AppDestination.CHILD_PROFILE &&
+                                                    childProfileCanGoBack -> {
+                                                childProfileBackHandler?.invoke()
+                                            }
+
+                                            currentDestination == AppDestination.CAREGIVER_ACCOUNT &&
+                                                    caregiverAccountCanGoBack -> {
+                                                caregiverAccountBackHandler?.invoke()
+                                            }
+
+                                            else -> {
+                                                val destination = previousDestination
+                                                previousDestination = AppDestination.HOME
+                                                currentDestination = destination
                                             }
                                         }
-
-                                        currentDestination == AppDestination.CHILD_PROFILE &&
-                                                childProfileCanGoBack -> {
-                                            childProfileBackHandler?.invoke()
-                                        }
-
-                                        currentDestination == AppDestination.CAREGIVER_ACCOUNT &&
-                                                caregiverAccountCanGoBack -> {
-                                            caregiverAccountBackHandler?.invoke()
-                                        }
-
-                                        else -> {
-                                            val destination = previousDestination
-                                            previousDestination = AppDestination.HOME
-                                            currentDestination = destination
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.defaultMinSize(minWidth = 0.dp),
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text(
-                                    text = "Back",
-                                    color = PrimaryBlue,
-                                    fontFamily = Salsa,
-                                    fontSize = 18.sp
-                                )
+                                    },
+                                    modifier = Modifier.defaultMinSize(minWidth = 0.dp),
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        text = "Back",
+                                        color = PrimaryBlue,
+                                        fontFamily = Salsa,
+                                        fontSize = 18.sp
+                                    )
+                                }
                             }
                         }
                     }
