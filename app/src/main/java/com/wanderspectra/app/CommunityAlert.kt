@@ -10,6 +10,7 @@ data class CommunityAlert(
     val childName: String = "",
     val photoUrl: String = "",
     val status: String = "ACTIVE",
+    val communityPublished: Boolean = false,
     val distanceMiles: Double? = null,
     val lastKnownArea: String = "",
     val locationTimestamp: Long = 0L,

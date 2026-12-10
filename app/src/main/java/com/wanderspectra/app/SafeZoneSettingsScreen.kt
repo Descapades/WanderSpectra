@@ -1,62 +1,65 @@
 package com.wanderspectra.app
 
-import androidx.compose.runtime.LaunchedEffect
+import android.content.Context
+import android.location.Geocoder
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wanderspectra.app.ui.theme.PrimaryBlue
-import com.wanderspectra.app.ui.theme.Salsa
-import androidx.compose.ui.platform.LocalContext
-import android.util.Log
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.Color
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Circle
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.rememberCameraPositionState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.wanderspectra.app.ui.theme.TanSongbird
-import android.location.Geocoder
-import android.os.Build
-import java.util.Locale
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.ui.text.input.KeyboardType
 import com.wanderspectra.app.ui.theme.ButtonBlue
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
+import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.runtime.rememberCoroutineScope
-import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.SecondaryRed
+import com.wanderspectra.app.ui.theme.TanSongbird
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun SafeZoneSettingsContent(
@@ -143,16 +146,27 @@ fun SafeZoneSettingsContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(
+                color = CardCream,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(20.dp)
     ) {
         Text(
             text = "Safe Zone Settings",
             color = EmergencyRed,
             fontFamily = TanSongbird,
-            fontSize = 16.sp
+            fontSize = 22.sp,
+            lineHeight = 30.sp,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
         )
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -160,9 +174,9 @@ fun SafeZoneSettingsContent(
         ) {
             Text(
                 text = "Children to Monitor",
-                color = SecondaryBlue,
+                color = SecondaryRed,
                 fontFamily = Salsa,
-                fontSize = 14.sp
+                fontSize = 24.sp
             )
 
             childProfiles.forEach { child ->
@@ -177,9 +191,10 @@ fun SafeZoneSettingsContent(
                 ) {
                     Text(
                         text = childName,
-                        color = SecondaryBlue,
+                        color = PrimaryBlue,
                         fontFamily = Salsa,
-                        fontSize = 14.sp
+                        fontSize = 20.sp,
+                        modifier = Modifier.padding(start = 12.dp)
                     )
 
                     Switch(
@@ -188,122 +203,69 @@ fun SafeZoneSettingsContent(
                             childMonitoring = childMonitoring + (
                                     child.childId to enabled
                                     )
-                        }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF4681B2),
+                            checkedBorderColor = Color(0xFF4681B2),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color(0xFFE2A0A2),
+                            uncheckedBorderColor = Color(0xFFC34A5B)
+                        ),
+                        modifier = Modifier.height(40.dp)
                     )
                 }
             }
         }
+        OnboardingField(
+            label = "Zone Name",
+            placeholder = "Enter zone name",
+            value = name,
+            onValueChange = { name = it }
+        )
+
+        OnboardingField(
+            label = "Radius (ft)",
+            placeholder = "Enter radius in feet",
+            value = radiusText,
+            onValueChange = { radiusText = it },
+            keyboardType = KeyboardType.Number
+        )
+
+        OnboardingField(
+            label = "Street Address",
+            placeholder = "Enter street, city, state, ZIP",
+            value = addressText,
+            onValueChange = { addressText = it }
+        )
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Zone Name",
-                color = SecondaryBlue,
-                fontFamily = Salsa,
-                fontSize = 14.sp
-            )
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CardCream,
-                    unfocusedContainerColor = CardCream,
-                    focusedBorderColor = SecondaryBlue,
-                    unfocusedBorderColor = SecondaryBlue,
-                    cursorColor = SecondaryBlue,
-                    focusedTextColor = Color.DarkGray,
-                    unfocusedTextColor = Color.DarkGray
-                )
-            )
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Radius (ft)",
-                color = SecondaryBlue,
-                fontFamily = Salsa,
-                fontSize = 14.sp
-            )
-
-            OutlinedTextField(
-                value = radiusText,
-                onValueChange = { radiusText = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CardCream,
-                    unfocusedContainerColor = CardCream,
-                    focusedBorderColor = SecondaryBlue,
-                    unfocusedBorderColor = SecondaryBlue,
-                    cursorColor = SecondaryBlue,
-                    focusedTextColor = Color.DarkGray,
-                    unfocusedTextColor = Color.DarkGray
-                )
-            )
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Street Address",
-                color = SecondaryBlue,
-                fontFamily = Salsa,
-                fontSize = 14.sp
-            )
-
-            OutlinedTextField(
-                value = addressText,
-                onValueChange = { addressText = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                placeholder = {
-                    Text("Enter street, city, state, ZIP")
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFFF0EEE8),
-                    unfocusedContainerColor = Color(0xFFF0EEE8),
-                    focusedBorderColor = SecondaryBlue,
-                    unfocusedBorderColor = SecondaryBlue,
-                    cursorColor = SecondaryBlue,
-                    focusedTextColor = Color.DarkGray,
-                    unfocusedTextColor = Color.DarkGray
-                )
-            )
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text(text = "Schedule", color = SecondaryBlue, fontFamily = Salsa, fontSize = 14.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(
                     selected = alwaysOn,
-                    onClick = { alwaysOn = true }
+                    onClick = { alwaysOn = true },
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = SecondaryBlue,
+                        unselectedColor = SecondaryBlue
+                    )
                 )
                 Text("Always On", color = SecondaryBlue, fontFamily = Salsa)
             }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(
                     selected = !alwaysOn,
-                    onClick = { alwaysOn = false }
+                    onClick = { alwaysOn = false },
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = SecondaryBlue,
+                        unselectedColor = SecondaryBlue
+                    )
                 )
                 Text("Custom", color = SecondaryBlue, fontFamily = Salsa)
             }
+
             if (!alwaysOn) {
                 val days = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
                 days.forEach { day ->
@@ -312,22 +274,28 @@ fun SafeZoneSettingsContent(
                             checked = selectedDays.contains(day),
                             onCheckedChange = { checked ->
                                 selectedDays = if (checked) selectedDays + day else selectedDays - day
-                            }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = SecondaryBlue,
+                                uncheckedColor = SecondaryBlue,
+                                checkmarkColor = Color.White
+                            )
                         )
                         Text(day, color = SecondaryBlue, fontFamily = Salsa)
                     }
                 }
-                OutlinedTextField(
+                OnboardingField(
+                    label = "From",
+                    placeholder = "HH:MM",
                     value = startTime,
-                    onValueChange = { startTime = it },
-                    label = { Text("From") },
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = { startTime = it }
                 )
-                OutlinedTextField(
+
+                OnboardingField(
+                    label = "To",
+                    placeholder = "HH:MM",
                     value = endTime,
-                    onValueChange = { endTime = it },
-                    label = { Text("To") },
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = { endTime = it }
                 )
             }
         }
@@ -355,9 +323,10 @@ fun SafeZoneSettingsContent(
             },
             modifier = Modifier
                 .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
                 .padding(top = 8.dp),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SecondaryBlue),
+            border = BorderStroke(1.dp, PrimaryBlue),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
@@ -370,6 +339,9 @@ fun SafeZoneSettingsContent(
                 modifier = Modifier.padding(vertical = 6.dp)
             )
         }
+
+        Spacer(Modifier.height(24.dp))
+
         val mapLatitude = latText.toDoubleOrNull()
         val mapLongitude = lngText.toDoubleOrNull()
         val mapRadius = radiusText.toIntOrNull()
@@ -488,9 +460,10 @@ fun SafeZoneSettingsContent(
             },
             modifier = Modifier
                 .fillMaxWidth(0.85f)
-                .padding(top = 16.dp),
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 8.dp),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SecondaryBlue),
+            border = BorderStroke(1.dp, PrimaryBlue),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
@@ -498,26 +471,6 @@ fun SafeZoneSettingsContent(
         ) {
             Text(
                 text = "Save Zone",
-                fontFamily = Salsa,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(vertical = 6.dp)
-            )
-        }
-
-        Button(
-            onClick = onBack,
-            enabled = !isSaving,
-            modifier = Modifier
-                .fillMaxWidth(0.85f),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, SecondaryRed),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonRed,
-                contentColor = SecondaryRed
-            )
-        ) {
-            Text(
-                text = "Back",
                 fontFamily = Salsa,
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 6.dp)

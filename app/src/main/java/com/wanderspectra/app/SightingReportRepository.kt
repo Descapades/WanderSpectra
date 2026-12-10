@@ -3,9 +3,9 @@ package com.wanderspectra.app
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import org.json.JSONObject
 
 class SightingReportRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()

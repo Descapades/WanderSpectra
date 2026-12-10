@@ -54,7 +54,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     return
                 }
 
-                WearableRepository().getWearable(
+                WearableRepository(applicationContext).getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
                         if (
@@ -67,7 +67,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                                 "Wearable status rejected: unrecognized device"
                             )
                         } else {
-                            val repository = WearableRepository()
+                            val repository = WearableRepository(applicationContext)
 
                             repository.updateWearableLocation(
                                 childId = childId,
@@ -135,7 +135,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     return
                 }
 
-                WearableRepository().getWearable(
+                WearableRepository(applicationContext).getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
                         if (
@@ -145,7 +145,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                         ) {
                             Log.w(TAG, "Periodic battery status rejected: unrecognized device")
                         } else {
-                            WearableRepository().updateWearableBattery(
+                            WearableRepository(applicationContext).updateWearableBattery(
                                 childId = childId,
                                 batteryLevel = batteryLevel,
                                 onSuccess = {
@@ -231,7 +231,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     return
                 }
 
-                WearableRepository().getWearable(
+                WearableRepository(applicationContext).getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
                         if (
@@ -294,6 +294,10 @@ class SafeZoneExitListenerService : WearableListenerService() {
         if (messageEvent.path != SAFE_ZONE_EXIT_PATH &&
             messageEvent.path != SAFE_ZONE_REENTRY_PATH
         ) return
+        if (!PrivacyPreferences.isChildLocationEnabled(applicationContext)) {
+            Log.d(TAG, "Safe Zone event ignored: child location sharing disabled")
+            return
+        }
         if (messageEvent.path == SAFE_ZONE_REENTRY_PATH) {
             handleSafeZoneReentry(messageEvent)
             return
@@ -331,7 +335,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 return
             }
 
-            WearableRepository().getWearable(
+            WearableRepository(applicationContext).getWearable(
                 childId = childId,
                 onSuccess = wearableCallback@{ wearable ->
 
@@ -352,7 +356,9 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     SafeZoneRepository().getById(
                         safeZoneId
                     ) safeZoneCallback@{ safeZone ->
-
+                        if (!PrivacyPreferences.isChildLocationEnabled(applicationContext)) {
+                            return@safeZoneCallback
+                        }
                         if (
                             safeZone == null ||
                             safeZone.childId != childId ||
@@ -503,7 +509,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 return
             }
 
-            WearableRepository().getWearable(
+            WearableRepository(applicationContext).getWearable(
                 childId = childId,
                 onSuccess = wearableCallback@{ wearable ->
 
@@ -527,7 +533,9 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     SafeZoneRepository().getById(
                         safeZoneId
                     ) safeZoneCallback@{ safeZone ->
-
+                        if (!PrivacyPreferences.isChildLocationEnabled(applicationContext)) {
+                            return@safeZoneCallback
+                        }
                         if (
                             safeZone == null ||
                             safeZone.childId != childId ||

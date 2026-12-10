@@ -1,11 +1,23 @@
 package com.wanderspectra.app
 
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.RadioButton
@@ -14,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,19 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.wearable.Node
+import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.key
-import androidx.compose.ui.text.style.TextAlign
-import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.TanSongbird
 
 private val WearableRed = Color(0xFFC34A5B)
@@ -79,8 +87,10 @@ fun ChildWearableCard(
     var batteryLevel by remember { mutableStateOf(-1) }
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
-    val wearableRepository = remember { WearableRepository() }
     val context = LocalContext.current
+    val wearableRepository = remember {
+        WearableRepository(context.applicationContext)
+    }
     val childName = child.preferredName
         .ifBlank { child.fullName }
     val childId = child.childId
@@ -283,8 +293,8 @@ fun WearableNotConnectedScreen(
             Button(
                 onClick = onFindDevice,
                 modifier = Modifier
+                    .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
-                    .width(170.dp)
                     .height(48.dp),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(
@@ -293,14 +303,13 @@ fun WearableNotConnectedScreen(
                 ),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = WearableButtonBlue,
-                    contentColor = PrimaryBlue
+                    contentColor = SecondaryBlue
                 )
             ) {
                 Text(
                     text = "Find Device",
                     fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 16.sp
                 )
             }
         }
@@ -453,7 +462,7 @@ fun ConnectWearableScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(48.dp))
 
             Button(
                 enabled = selectedDevice != null,
@@ -478,8 +487,8 @@ fun ConnectWearableScreen(
                     }
                 },
                 modifier = Modifier
+                    .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
-                    .width(170.dp)
                     .height(48.dp),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(
@@ -488,14 +497,13 @@ fun ConnectWearableScreen(
                 ),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = WearableButtonBlue,
-                    contentColor = PrimaryBlue
+                    contentColor = SecondaryBlue
                 )
             ) {
                 Text(
                     text = "Connect Device",
                     fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 16.sp
                 )
             }
 

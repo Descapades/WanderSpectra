@@ -36,14 +36,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.wear.tooling.preview.devices.WearDevices
-import com.wanderspectra.wear.R
-import com.wanderspectra.wear.location.WearLocationManager
-import com.wanderspectra.wear.presentation.theme.PrimaryBlue
-import com.wanderspectra.wear.presentation.theme.WanderSpectraTheme
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.wanderspectra.wear.R
 import com.wanderspectra.wear.WearBatteryWorker
+import com.wanderspectra.wear.location.WearLocationManager
+import com.wanderspectra.wear.location.WearLocationPreferences
+import com.wanderspectra.wear.presentation.theme.PrimaryBlue
+import com.wanderspectra.wear.presentation.theme.WanderSpectraTheme
 import java.util.concurrent.TimeUnit
 
 
@@ -79,7 +80,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startWearableMonitoring() {
-        if (!WearLocationManager.hasLocationPermission(this)) {
+        if (!WearLocationPreferences.isLocationEnabled(this) ||
+            !WearLocationManager.hasLocationPermission(this)
+        ) {
             return
         }
 

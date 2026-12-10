@@ -1,12 +1,15 @@
 package com.wanderspectra.app
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.google.firebase.auth.FirebaseAuth
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Uses the confirmed child's saved wearable position without delaying an emergency indefinitely. */
-class ElopementWorkflow {
+class ElopementWorkflow(
+    private val context: Context
+) {
     fun startConfirmedIncident(
         childId: String,
         caregiverId: String,
@@ -50,7 +53,7 @@ class ElopementWorkflow {
         }
         timeout = Runnable { save(null) }
         handler.postDelayed(timeout!!, 5_000L)
-        WearableRepository().getWearable(
+        WearableRepository(context.applicationContext).getWearable(
             childId = childId,
             onSuccess = { wearable -> handler.post { save(wearable) } },
             onFailure = { handler.post { save(null) } }

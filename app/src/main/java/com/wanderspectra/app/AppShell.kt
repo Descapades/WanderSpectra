@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,21 +12,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SupervisedUserCircle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,25 +45,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.wanderspectra.app.ui.theme.BackgroundCream
+import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.ButtonYellow
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
-import com.wanderspectra.app.ui.theme.TanSongbird
-import com.wanderspectra.app.ui.theme.ButtonBlue
-import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.SecondaryRed
+import com.wanderspectra.app.ui.theme.TanSongbird
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.IconButton
 
 enum class AppDestination {
     HOME,
@@ -103,18 +105,23 @@ fun AppShell(
     var communityAlertResolutionInProgress by remember { mutableStateOf(false) }
     var incidentStatus by remember { mutableStateOf("") }
     var selectedIncidentReport by remember { mutableStateOf<IncidentRecord?>(null) }
+    var incidentReportBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var incidentReportCanGoBack by remember { mutableStateOf(false) }
+    var childProfileBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var childProfileCanGoBack by remember { mutableStateOf(false) }
+    var caregiverAccountBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var caregiverAccountCanGoBack by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val caregiverUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     var emergencyChildName by remember { mutableStateOf("") }
     var emergencyChildId by remember { mutableStateOf("") }
     var incidentBusy by remember { mutableStateOf(false) }
-    val notificationPermission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var emergencyProfileReturn by remember { mutableStateOf(AppDestination.CHILD_PROFILE) }
     var childProfiles by remember { mutableStateOf<List<ChildProfile>>(emptyList()) }
     var child by remember { mutableStateOf<ChildProfile?>(null) }
     val childRepository = remember { ChildProfileRepository() }
-    val communityAlertManager = remember { CommunityAlertManager() }
+    val communityAlertManager = remember { CommunityAlertManager(context.applicationContext) }
     val coroutineScope = rememberCoroutineScope()
     val emergencyStore = remember(
         context,
@@ -140,10 +147,18 @@ fun AppShell(
         communityAlertIssued =
             emergencyStore.getBoolean("communityAlertIssued", false) && openIncidentId != null
         communityAlertStatus = if (openIncidentId != null) {
-            emergencyStore.getString(
+            val savedStatus = emergencyStore.getString(
                 "communityAlertStatus",
                 ""
             ).orEmpty()
+
+            if (communityAlertIssued &&
+                savedStatus.startsWith("Community Alert published")
+            ) {
+                "Community Alert Issued ✓"
+            } else {
+                savedStatus
+            }
         } else {
             ""
         }
@@ -217,6 +232,7 @@ fun AppShell(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundCream)
+            .navigationBarsPadding()
     ) {
         Column(
             modifier = Modifier
@@ -226,28 +242,42 @@ fun AppShell(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 28.dp, end = 16.dp, top = 32.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(start = 25.dp, end = 18.dp, top = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Wander",
-                    color = EmergencyRed,
-                    fontFamily = TanSongbird,
-                    fontSize = 20.sp
-                )
-                Text(
-                    text = "Spectra",
-                    color = PrimaryBlue,
-                    fontFamily = TanSongbird,
-                    fontSize = 20.sp
-                )
-                Image(
-                    painter = painterResource(id = R.drawable.wanderspectra_logo),
-                    contentDescription = "WanderSpectra Logo",
-                    modifier = Modifier.size(50.dp)
-                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.wrapContentWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Wander",
+                            color = EmergencyRed,
+                            fontFamily = TanSongbird,
+                            fontSize = 18.sp
+                        )
 
-                Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "Spectra",
+                            color = PrimaryBlue,
+                            fontFamily = TanSongbird,
+                            fontSize = 18.sp
+                        )
+                    }
+
+                    Image(
+                        painter = painterResource(
+                            id = R.drawable.wanderspectra_logo
+                        ),
+                        contentDescription = "WanderSpectra Logo",
+                        modifier = Modifier.size(50.dp),
+                        alignment = Alignment.CenterStart
+                    )
+                }
 
                 IconButton(
                     modifier = Modifier.size(48.dp),
@@ -270,7 +300,7 @@ fun AppShell(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 28.dp, end = 28.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
                     .background(
                         color = if (
                             currentDestination == AppDestination.CHILD_MISSING ||
@@ -286,7 +316,7 @@ fun AppShell(
                         ) SecondaryRed else PrimaryBlue,
                         shape = RoundedCornerShape(14.dp)
                     )
-                    .padding(14.dp)
+                    .padding(8.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -337,6 +367,12 @@ fun AppShell(
                                                     profile
                                                 }
                                             }
+                                        },
+                                        onBackHandlerChanged = { handler ->
+                                            childProfileBackHandler = handler
+                                        },
+                                        onBackAvailabilityChanged = { canGoBack ->
+                                            childProfileCanGoBack = canGoBack
                                         }
                                     )
                                 }
@@ -386,6 +422,12 @@ fun AppShell(
                                 if (selectedIncidentReport != null) {
                                     IncidentReportScreen(
                                         report = selectedIncidentReport!!,
+                                        onBackHandlerChanged = { handler ->
+                                            incidentReportBackHandler = handler
+                                        },
+                                        onBackAvailabilityChanged = { canGoBack ->
+                                            incidentReportCanGoBack = canGoBack
+                                        }
                                     )
                                 } else {
                                     IncidentHistoryScreen(
@@ -420,7 +462,14 @@ fun AppShell(
                                 }
                             )
 
-                            AppDestination.CAREGIVER_ACCOUNT -> CaregiverAccountContent()
+                            AppDestination.CAREGIVER_ACCOUNT -> CaregiverAccountContent(
+                                onBackHandlerChanged = { handler ->
+                                    caregiverAccountBackHandler = handler
+                                },
+                                onBackAvailabilityChanged = { canGoBack ->
+                                    caregiverAccountCanGoBack = canGoBack
+                                }
+                            )
                             AppDestination.SAFE_ZONE_SETTINGS -> SafeZoneScreen(
                                 onAddClick = {
                                     editingSafeZoneId = null
@@ -458,7 +507,10 @@ fun AppShell(
                             }
 
                             AppDestination.ALERT_NOTIFICATIONS -> AlertNotificationsContent()
-                            AppDestination.PRIVACY_PERMISSIONS -> PrivacyPermissionsContent()
+                            AppDestination.PRIVACY_PERMISSIONS -> PrivacyPermissionsContent(
+                                children = childProfiles,
+                                locationChangeBlocked = incidentBusy || openIncidentId != null
+                            )
                             AppDestination.SHARE_WANDERSPECTRA -> ShareWanderSpectraContent()
                             AppDestination.HELP_ABOUT -> HelpAboutContent()
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
@@ -483,7 +535,7 @@ fun AppShell(
                                         else -> {
                                             incidentBusy = true
                                             incidentStatus = "Saving incident..."
-                                            ElopementWorkflow().startConfirmedIncident(
+                                            ElopementWorkflow(context.applicationContext).startConfirmedIncident(
                                                 childId = selectedChild.childId,
                                                 caregiverId = caregiverUid
                                             ) { ok, message, id ->
@@ -631,6 +683,17 @@ fun AppShell(
                                                 incidentStatus = "No active incident found."
                                             }
 
+                                            !PrivacyPreferences.isSafetyCircleEnabled(context) -> {
+                                                incidentStatus =
+                                                    "Safety Circle sharing is disabled in Privacy & Permissions."
+
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    incidentStatus,
+                                                    android.widget.Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+
                                             !publicAlertCreated -> {
                                                 incidentStatus = "Public alert is not ready yet."
                                             }
@@ -711,6 +774,12 @@ fun AppShell(
                                     if (communityAlertIssued) {
                                         previousDestination = AppDestination.ELOPEMENT_MODE
                                         currentDestination = AppDestination.COMMUNITY
+                                    } else if (!PrivacyPreferences.isCommunityAlertsEnabled(context)) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Community Alerts are disabled in Privacy & Permissions.",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
                                     } else if (!incidentBusy) {
                                         val incidentId = openIncidentId
 
@@ -734,22 +803,10 @@ fun AppShell(
                                                     if (openIncidentId == incidentId) {
                                                         publicAlertCreated = true
                                                         communityAlertIssued = true
-                                                        communityAlertStatus = when {
-                                                            publicationResult.dryRun ->
-                                                                "Community Alert simulation completed. No notifications were sent."
-
-                                                            publicationResult.eligibleSubscribers == 0 &&
-                                                                    publicationResult.eligibleAndroidParticipants == 0 ->
-                                                                "Community Alert published. No eligible recipients found."
-
-                                                            publicationResult.notificationsSent == 0 &&
-                                                                    publicationResult.androidNotificationsSent == 0 ->
-                                                                "Community Alert published. No new notifications were sent."
-
-                                                            else ->
-                                                                "Community Alert published. Notifications submitted: " +
-                                                                        "${publicationResult.androidNotificationsSent} Android, " +
-                                                                        "${publicationResult.notificationsSent} browser."
+                                                        communityAlertStatus = if (publicationResult.dryRun) {
+                                                            "Community Alert simulation completed. No notifications were sent."
+                                                        } else {
+                                                            "Community Alert Issued ✓"
                                                         }
                                                         emergencyStore.edit()
                                                             .putBoolean("communityAlertIssued", true)
@@ -934,6 +991,25 @@ fun AppShell(
                                             safetyCircleBackHandler?.invoke()
                                         }
 
+                                        currentDestination == AppDestination.HISTORY &&
+                                                selectedIncidentReport != null -> {
+                                            if (incidentReportCanGoBack) {
+                                                incidentReportBackHandler?.invoke()
+                                            } else {
+                                                selectedIncidentReport = null
+                                            }
+                                        }
+
+                                        currentDestination == AppDestination.CHILD_PROFILE &&
+                                                childProfileCanGoBack -> {
+                                            childProfileBackHandler?.invoke()
+                                        }
+
+                                        currentDestination == AppDestination.CAREGIVER_ACCOUNT &&
+                                                caregiverAccountCanGoBack -> {
+                                            caregiverAccountBackHandler?.invoke()
+                                        }
+
                                         else -> {
                                             val destination = previousDestination
                                             previousDestination = AppDestination.HOME
@@ -1091,7 +1167,7 @@ fun AppBottomNavigation(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
+            .padding(start = 6.dp, end = 6.dp, bottom = 18.dp)
             .background(color = BackgroundCream, shape = RoundedCornerShape(10.dp))
             .padding(6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

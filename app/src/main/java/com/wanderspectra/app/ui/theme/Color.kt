@@ -14,7 +14,7 @@ val SecondaryRed = Color(0xFFA72A3C)
 
 val BackgroundCream = Color(0xFFEEE9D5)
 val CardCream = Color(0xFFEDEBE2)
-
+val LightCard = Color(0xFFF4F1E8)
 val ButtonRed = Color(0xFFE2A0A2)
 val ButtonBlue = Color(0xFFA9C8D9)
 val ButtonYellow = Color(0xFFFAE3A6)

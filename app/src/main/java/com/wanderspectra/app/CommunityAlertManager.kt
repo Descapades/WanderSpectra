@@ -10,14 +10,14 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class CommunityAlertManager(
+    context: Context,
     private val communityAlertRepository: CommunityAlertRepository =
         CommunityAlertRepository(),
     private val incidentRepository: IncidentRepository =
         IncidentRepository(),
     private val wearableRepository: WearableRepository =
-        WearableRepository()
+        WearableRepository(context.applicationContext)
 ) {
-
     private val db = FirebaseFirestore.getInstance()
 
     private companion object {
@@ -252,6 +252,9 @@ class CommunityAlertManager(
         childId: String,
         childName: String
     ): CommunityAlertPublicationResult {
+        check(PrivacyPreferences.isCommunityAlertsEnabled(context)) {
+            "Community Alerts are disabled in Privacy & Permissions."
+        }
 
         val incidentLocation = getIncidentLocation(
             incidentId = incidentId,
@@ -279,6 +282,9 @@ class CommunityAlertManager(
         context: Context,
         alert: CommunityAlert
     ): CommunityAlertPublicationResult {
+        check(PrivacyPreferences.isCommunityAlertsEnabled(context)) {
+            "Community Alerts are disabled in Privacy & Permissions."
+        }
 
         val alertId = communityAlertRepository.createAlert(
             context = context,

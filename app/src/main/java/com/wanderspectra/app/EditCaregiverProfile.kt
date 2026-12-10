@@ -1,19 +1,38 @@
 package com.wanderspectra.app
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wanderspectra.app.ui.theme.*
+import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.CardCream
+import com.wanderspectra.app.ui.theme.PrimaryBlue
+import com.wanderspectra.app.ui.theme.Salsa
+import com.wanderspectra.app.ui.theme.SecondaryBlue
+import com.wanderspectra.app.ui.theme.SecondaryRed
+
 
 @Composable
 fun EditCaregiverProfile(
@@ -43,80 +62,79 @@ fun EditCaregiverProfile(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
-            .padding(18.dp)
+            .background(
+                color = CardCream,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(20.dp)
     ) {
         Text(
             text = "Caregiver Information",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 22.sp
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        CaregiverEditField(
+        OnboardingField(
             label = "Enter Phone Number",
+            placeholder = "Phone Number",
             value = phone,
-            keyboardType = KeyboardType.Phone
-        ) {
-            phone = it
-        }
+            keyboardType = KeyboardType.Phone,
+            onValueChange = { phone = it }
+        )
 
-        CaregiverEditField("Enter Location", location) {
-            location = it
-        }
+        OnboardingField(
+            label = "Enter Location",
+            placeholder = "Location",
+            value = location,
+            onValueChange = { location = it }
+        )
 
-        CaregiverEditField("Relationship to Child", relationship) {
-            relationship = it
-        }
+        OnboardingField(
+            label = "Relationship to Child",
+            placeholder = "Relationship",
+            value = relationship,
+            onValueChange = { relationship = it }
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = "Change Password (optional)",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 18.sp
         )
 
-        CaregiverEditField(
+        OnboardingField(
             label = "Current Password",
+            placeholder = "Current Password",
             value = currentPassword,
-            isPassword = true
-        ) {
-            currentPassword = it
-        }
+            isPassword = true,
+            onValueChange = { currentPassword = it }
+        )
 
-        CaregiverEditField(
+        OnboardingField(
             label = "New Password",
+            placeholder = "New Password",
             value = newPassword,
-            isPassword = true
-        ) {
-            newPassword = it
-        }
+            isPassword = true,
+            onValueChange = { newPassword = it }
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
-            Button(
-                onClick = onBack,
-                enabled = !isSaving,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonRed
-                ),
-                border = BorderStroke(1.dp, SecondaryRed),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("Back",
-                    fontFamily = Salsa,
-                    color = SecondaryRed)
-            }
-
             Button(
                 onClick = {
                     onSave(
@@ -128,7 +146,9 @@ fun EditCaregiverProfile(
                     )
                 },
                 enabled = !isSaving,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ButtonBlue
                 ),
@@ -138,41 +158,10 @@ fun EditCaregiverProfile(
                 Text(
                     text = if (isSaving) "Saving..." else "Save",
                     fontFamily = Salsa,
-                    color = SecondaryBlue
+                    color = SecondaryBlue,
+                    fontSize = 16.sp,
                 )
             }
         }
     }
-}
-
-@Composable
-private fun CaregiverEditField(
-    label: String,
-    value: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    isPassword: Boolean = false,
-    onValueChange: (String) -> Unit
-) {
-    Text(
-        text = label,
-        color = PrimaryBlue,
-        fontFamily = Salsa,
-        fontSize = 14.sp
-    )
-
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        visualTransformation = if (isPassword) {
-            PasswordVisualTransformation()
-        } else {
-            androidx.compose.ui.text.input.VisualTransformation.None
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        shape = RoundedCornerShape(10.dp)
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
 }

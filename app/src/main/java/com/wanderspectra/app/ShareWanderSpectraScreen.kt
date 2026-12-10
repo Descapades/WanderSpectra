@@ -1,39 +1,48 @@
 package com.wanderspectra.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.CardCream
+import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.platform.LocalContext
-import com.wanderspectra.app.ui.theme.ButtonBlue
-import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import androidx.compose.foundation.BorderStroke
-import com.wanderspectra.app.ui.theme.SecondaryBlue
+import com.wanderspectra.app.ui.theme.TanSongbird
 
 private const val COMMUNITY_URL =
     "https://wanderspectra-community.pages.dev/"
@@ -76,12 +85,32 @@ fun ShareWanderSpectraContent() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(
+                color = CardCream,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(20.dp)
     ) {
         Text(
             text = "Share WanderSpectra",
+            color = EmergencyRed,
+            fontFamily = TanSongbird,
+            fontSize = 18.sp,
+            lineHeight = 40.sp,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Help us build a safer community.",
             color = SecondaryBlue,
             fontFamily = Salsa,
             fontSize = 24.sp,
@@ -91,20 +120,10 @@ fun ShareWanderSpectraContent() {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Help us build a safer community.",
-            color = EmergencyRed,
-            fontFamily = Salsa,
-            fontSize = 18.sp,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
             text = "Invite friends, family, and neighbors to join the WanderSpectra community and receive local Community Alerts without downloading the app.",
             color = PrimaryBlue,
             fontFamily = Salsa,
-            fontSize = 14.sp,
+            fontSize = 20.sp,
             textAlign = TextAlign.Center
         )
 
@@ -112,6 +131,7 @@ fun ShareWanderSpectraContent() {
 
         Box(
             modifier = Modifier
+                .align(Alignment.CenterHorizontally)
                 .background(
                     color = androidx.compose.ui.graphics.Color.White,
                     shape = RoundedCornerShape(12.dp)
@@ -128,10 +148,11 @@ fun ShareWanderSpectraContent() {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Scan to join our community",
-            color = PrimaryBlue,
+            text = "Scan to join our community.",
+            color = SecondaryBlue,
             fontFamily = Salsa,
-            fontSize = 14.sp,
+            fontSize = 18.sp,
+            modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
 
@@ -151,9 +172,12 @@ fun ShareWanderSpectraContent() {
                     Intent.createChooser(shareIntent, "Share WanderSpectra")
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
+                .height(48.dp),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, SecondaryBlue),
+            border = BorderStroke(1.dp, PrimaryBlue),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
@@ -189,9 +213,12 @@ fun ShareWanderSpectraContent() {
                     ).show()
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
+                .height(48.dp),
             shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, SecondaryBlue),
+            border = BorderStroke(1.dp, PrimaryBlue),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue

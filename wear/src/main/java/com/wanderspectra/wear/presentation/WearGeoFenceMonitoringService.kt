@@ -4,19 +4,20 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.location.Location
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import com.wanderspectra.wear.location.WearLocationManager
 import androidx.core.app.NotificationCompat
 import com.google.android.gms.wearable.Wearable
+import com.wanderspectra.wear.location.WearLocationManager
+import com.wanderspectra.wear.location.WearLocationPreferences
 import org.json.JSONObject
-import android.content.Context
-import android.location.Location
-import android.os.BatteryManager
 
 class WearGeofenceMonitoringService : Service() {
 
@@ -205,6 +206,11 @@ class WearGeofenceMonitoringService : Service() {
         flags: Int,
         startId: Int
     ): Int {
+        if (!WearLocationPreferences.isLocationEnabled(this)) {
+            Log.d(TAG, "Monitoring disabled by child location preference")
+            stopMonitoring()
+            return START_NOT_STICKY
+        }
 
         startForeground(
             NOTIFICATION_ID,

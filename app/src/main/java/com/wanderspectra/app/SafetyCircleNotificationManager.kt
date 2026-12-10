@@ -20,6 +20,11 @@ object SafetyCircleNotificationManager {
         onComplete: (NotificationResult) -> Unit,
         onError: (String) -> Unit
     ) {
+        if (!PrivacyPreferences.isSafetyCircleEnabled(context)) {
+            onError("Safety Circle sharing is disabled in Privacy & Permissions.")
+            return
+        }
+
         if (caregiverId.isBlank() || childId.isBlank()) {
             onError("Caregiver or child information is missing.")
             return

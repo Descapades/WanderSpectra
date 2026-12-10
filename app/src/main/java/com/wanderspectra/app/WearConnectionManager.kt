@@ -1,13 +1,17 @@
 package com.wanderspectra.app
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
+import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import org.json.JSONObject
-import com.google.android.gms.wearable.PutDataMapRequest
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class WearableLocationResult(
     val connected: Boolean,
@@ -17,6 +21,12 @@ data class WearableLocationResult(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+data class WearableLocationPrivacyResult(
+    val success: Boolean,
+    val enabled: Boolean,
+    val permissionGranted: Boolean
+)
+
 object WearConnectionManager {
 
     private const val TAG = "WearConnection"
@@ -24,6 +34,8 @@ object WearConnectionManager {
     private const val CONNECTED_PATH = "/wanderspectra/connected"
     private const val LOCATION_PATH = "/wanderspectra/location"
     private const val LOCATION_RESPONSE_PATH = "/wanderspectra/location_response"
+    private const val LOCATION_PRIVACY_PATH = "/wanderspectra/location/privacy"
+    private const val LOCATION_PRIVACY_RESPONSE_PATH = "/wanderspectra/location/privacy_response"
     private const val PLAY_SOUND_PATH = "/wanderspectra/play_sound"
     private const val STOP_SOUND_PATH = "/wanderspectra/stop_sound"
     private const val SAFEZONE_PATH = "/wanderspectra/safezone"
@@ -66,7 +78,7 @@ object WearConnectionManager {
             return
         }
 
-        WearableRepository().getWearable(
+        WearableRepository(context.applicationContext).getWearable(
             childId = childId,
             onSuccess = { wearable ->
 
@@ -199,11 +211,14 @@ object WearConnectionManager {
 
                     messageClient.removeListener(responseListener)
 
+                    val locationEnabled =
+                        PrivacyPreferences.isChildLocationEnabled(context)
+
                     onResult(
                         true,
                         result.batteryLevel,
-                        result.latitude,
-                        result.longitude
+                        if (locationEnabled) result.latitude else null,
+                        if (locationEnabled) result.longitude else null
                     )
                 }
             }
@@ -215,8 +230,13 @@ object WearConnectionManager {
                 nodeId,
                 CONNECT_PATH,
                 JSONObject().apply {
+                    val locationEnabled =
+                        PrivacyPreferences.isChildLocationEnabled(context)
+
                     put("childName", childName)
                     put("childId", childId)
+                    put("includeLocation", locationEnabled)
+                    put("locationPrivacyEnabled", locationEnabled)
                 }.toString().toByteArray(Charsets.UTF_8)
             )
             .addOnFailureListener { exception ->
@@ -234,6 +254,91 @@ object WearConnectionManager {
                     null,
                     null
                 )
+            }
+    }
+
+    fun requestLocationPrivacy(
+        context: Context,
+        nodeId: String,
+        enabled: Boolean? = null,
+        onResult: (WearableLocationPrivacyResult?) -> Unit
+    ) {
+        val messageClient = Wearable.getMessageClient(context)
+        val handler = Handler(Looper.getMainLooper())
+        val requestId = UUID.randomUUID().toString()
+        val completed = AtomicBoolean(false)
+
+        lateinit var listener: MessageClient.OnMessageReceivedListener
+        lateinit var timeout: Runnable
+
+        fun finish(result: WearableLocationPrivacyResult?) {
+            if (!completed.compareAndSet(false, true)) return
+
+            handler.removeCallbacks(timeout)
+            messageClient.removeListener(listener)
+
+            handler.post {
+                onResult(result)
+            }
+        }
+
+        listener = MessageClient.OnMessageReceivedListener { event ->
+            if (event.sourceNodeId == nodeId &&
+                event.path == LOCATION_PRIVACY_RESPONSE_PATH
+            ) {
+                try {
+                    val response = JSONObject(
+                        event.data.toString(Charsets.UTF_8)
+                    )
+
+                    if (response.optString("requestId") == requestId) {
+                        finish(
+                            WearableLocationPrivacyResult(
+                                success = response.getBoolean("success"),
+                                enabled = response.getBoolean("enabled"),
+                                permissionGranted = response.getBoolean(
+                                    "permissionGranted"
+                                )
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Invalid location privacy response", e)
+                }
+            }
+        }
+
+        timeout = Runnable {
+            Log.w(TAG, "Location privacy request timed out")
+            finish(null)
+        }
+
+        val request = JSONObject().apply {
+            put("requestId", requestId)
+
+            if (enabled != null) {
+                put("enabled", enabled)
+            }
+        }
+
+        handler.postDelayed(timeout, 15_000L)
+
+        messageClient.addListener(listener)
+            .addOnSuccessListener {
+                if (completed.get()) {
+                    messageClient.removeListener(listener)
+                } else {
+                    messageClient.sendMessage(
+                        nodeId,
+                        LOCATION_PRIVACY_PATH,
+                        request.toString().toByteArray(Charsets.UTF_8)
+                    ).addOnFailureListener {
+                        finish(null)
+                    }
+                }
+            }
+            .addOnFailureListener {
+                finish(null)
             }
     }
 
@@ -259,7 +364,17 @@ object WearConnectionManager {
 
                     messageClient.removeListener(responseListener)
 
-                    onResult(result)
+                    onResult(
+                        if (PrivacyPreferences.isChildLocationEnabled(context)) {
+                            result
+                        } else {
+                            result.copy(
+                                latitude = null,
+                                longitude = null,
+                                timestamp = 0L
+                            )
+                        }
+                    )
                 }
             }
 
@@ -269,7 +384,13 @@ object WearConnectionManager {
             .sendMessage(
                 nodeId,
                 LOCATION_PATH,
-                "Request location".toByteArray()
+                JSONObject().apply {
+                    val locationEnabled =
+                        PrivacyPreferences.isChildLocationEnabled(context)
+
+                    put("includeLocation", locationEnabled)
+                    put("locationPrivacyEnabled", locationEnabled)
+                }.toString().toByteArray(Charsets.UTF_8)
             )
             .addOnFailureListener { exception ->
                 safeLogE(

@@ -26,31 +26,44 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import com.wanderspectra.app.ui.theme.BackgroundCream
-import com.wanderspectra.app.ui.theme.CardCream
-
 import com.wanderspectra.app.ui.theme.TanSongbird
 
 
 @Composable
-fun ChildProfileContent(selectedChild: ChildProfile?,
-                        onProfileUpdated: (ChildProfile) -> Unit
+fun ChildProfileContent(
+    selectedChild: ChildProfile?,
+    onProfileUpdated: (ChildProfile) -> Unit,
+    onBackHandlerChanged: ((() -> Unit)?) -> Unit = {},
+    onBackAvailabilityChanged: (Boolean) -> Unit = {}
 ) {
     val repository = remember { ChildProfileRepository() }
     var childProfile by remember(selectedChild?.childId) { mutableStateOf(selectedChild) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    LaunchedEffect(isEditing) {
+        onBackAvailabilityChanged(isEditing)
+
+        onBackHandlerChanged(
+            if (isEditing) {
+                { isEditing = false }
+            } else {
+                null
+            }
+        )
+    }
 
     LaunchedEffect(selectedChild?.childId) {
         isEditing = false
@@ -132,7 +145,7 @@ fun ViewChildProfile(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(18.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
             .background(
                 color = CardCream,
@@ -147,9 +160,11 @@ fun ViewChildProfile(
     ) {
         Text(
             text = "Child Profile",
+            modifier = Modifier.fillMaxWidth(),
             color = EmergencyRed,
             fontFamily = TanSongbird,
-            fontSize = 20.sp
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center
         )
 
         Text(

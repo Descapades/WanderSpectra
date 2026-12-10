@@ -1,7 +1,7 @@
 package com.wanderspectra.app
 
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 class SafeZoneRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()

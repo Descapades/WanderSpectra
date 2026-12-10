@@ -43,7 +43,7 @@ fun SplashScreen() {
         Image(
             painter = painterResource(R.drawable.wanderspectra_logo),
             contentDescription = "WanderSpectra Logo",
-            modifier = Modifier.size(600.dp)
+            modifier = Modifier.size(500.dp)
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -83,7 +83,7 @@ fun SplashScreen() {
             text = "Detect. Locate. Alert.",
             color = emergencyRed,
             fontFamily = Salsa,
-            fontSize = 40.sp,
+            fontSize = 36.sp,
             textAlign = TextAlign.Center
         )
     }

@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.wanderspectra.app.ui.theme.ButtonBlue
-import com.wanderspectra.app.ui.theme.ButtonRed
+import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
@@ -77,13 +81,22 @@ fun EditChildProfile(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(18.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
+            .background(
+                color = CardCream,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(20.dp)
     ) {
-
         Text(
             text = "Child Information",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 24.sp
         )
@@ -95,8 +108,6 @@ fun EditChildProfile(
                 fontSize = 14.sp
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         OnboardingField(
             label = "Enter Child Name",
@@ -221,7 +232,7 @@ fun EditChildProfile(
 
         Text(
             text = "Emergency Information",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 24.sp
         )
@@ -257,7 +268,7 @@ fun EditChildProfile(
 
         Text(
             text = "Communication",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 24.sp
         )
@@ -284,7 +295,7 @@ fun EditChildProfile(
 
         Text(
             text = "Safety & Sensory Info",
-            color = SecondaryBlue,
+            color = SecondaryRed,
             fontFamily = Salsa,
             fontSize = 24.sp
         )
@@ -331,29 +342,8 @@ fun EditChildProfile(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
-            Button(
-                onClick = onCancel,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonRed,
-                    contentColor = SecondaryRed
-                )
-            ) {
-                Text(
-                    text = "Back",
-                    fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    color = SecondaryRed
-                )
-            }
-
             Button(
                 onClick = {
-
                     fun saveChild(photoUrl: String) {
                         val updatedChild = child.copy(
                             fullName = fullName.trim(),
@@ -403,7 +393,8 @@ fun EditChildProfile(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ButtonBlue,
                     contentColor = SecondaryBlue
-                )
+                ),
+                border = BorderStroke(1.dp, SecondaryBlue),
             ) {
                 Text(
                     text = "Save",

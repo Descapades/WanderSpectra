@@ -2,27 +2,48 @@ package com.wanderspectra.app
 
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wanderspectra.app.ui.theme.ButtonBlue
-import com.wanderspectra.app.ui.theme.ButtonRed
+import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
 
 @Composable
@@ -81,8 +102,18 @@ fun SafetyCircleMemberFormScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .background(
+                color = CardCream,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.dp,
+                color = PrimaryBlue,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(20.dp)
     ) {
         Text(
             text = if (member.memberId.isBlank()) "Add Member" else "Edit Member",
@@ -148,7 +179,16 @@ fun SafetyCircleMemberFormScreen(
 
             Switch(
                 checked = isActive,
-                onCheckedChange = { isActive = it }
+                onCheckedChange = { isActive = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF4681B2),
+                    checkedBorderColor = Color(0xFF4681B2),
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFE2A0A2),
+                    uncheckedBorderColor = Color(0xFFC34A5B)
+                ),
+                modifier = Modifier.height(40.dp)
             )
         }
 
@@ -172,7 +212,16 @@ fun SafetyCircleMemberFormScreen(
 
             Switch(
                 checked = elopementAlertsEnabled,
-                onCheckedChange = { elopementAlertsEnabled = it }
+                onCheckedChange = { elopementAlertsEnabled = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF4681B2),
+                    checkedBorderColor = Color(0xFF4681B2),
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFE2A0A2),
+                    uncheckedBorderColor = Color(0xFFC34A5B)
+                ),
+                modifier = Modifier.height(40.dp)
             )
         }
 
@@ -191,7 +240,11 @@ fun SafetyCircleMemberFormScreen(
         ) {
             RadioButton(
                 selected = locationAccess == "ALWAYS",
-                onClick = { locationAccess = "ALWAYS" }
+                onClick = { locationAccess = "ALWAYS" },
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = SecondaryBlue,
+                    unselectedColor = SecondaryBlue
+                )
             )
 
             Text(
@@ -210,7 +263,11 @@ fun SafetyCircleMemberFormScreen(
         ) {
             RadioButton(
                 selected = locationAccess == "DURING_ELOPEMENT",
-                onClick = { locationAccess = "DURING_ELOPEMENT" }
+                onClick = { locationAccess = "DURING_ELOPEMENT" },
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = SecondaryBlue,
+                    unselectedColor = SecondaryBlue
+                )
             )
 
             Text(
@@ -263,7 +320,16 @@ fun SafetyCircleMemberFormScreen(
                             } else {
                                 selectedChildIds - child.childId
                             }
-                        }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF4681B2),
+                            checkedBorderColor = Color(0xFF4681B2),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color(0xFFE2A0A2),
+                            uncheckedBorderColor = Color(0xFFC34A5B)
+                        ),
+                        modifier = Modifier.height(40.dp)
                     )
                 }
             }
@@ -322,29 +388,6 @@ fun SafetyCircleMemberFormScreen(
         ) {
             Text(
                 text = "Save",
-                fontFamily = Salsa,
-                fontSize = 18.sp,
-                maxLines = 1
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = onBack,
-            enabled = !isSaving,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(9.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonRed,
-                contentColor = SecondaryRed
-            ),
-            border = BorderStroke(1.dp, SecondaryRed)
-        ) {
-            Text(
-                text = "Back",
                 fontFamily = Salsa,
                 fontSize = 18.sp,
                 maxLines = 1

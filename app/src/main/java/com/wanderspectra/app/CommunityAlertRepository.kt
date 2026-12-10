@@ -1,17 +1,16 @@
 package com.wanderspectra.app
 
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-import org.json.JSONObject
 import android.content.Context
 import android.location.Geocoder
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
-import com.google.firebase.firestore.FirebaseFirestoreException
 
 class CommunityAlertRepository {
 
@@ -103,6 +102,7 @@ class CommunityAlertRepository {
         val newAlert = alert.copy(
             id = document.id,
             status = "ACTIVE",
+            communityPublished = false,
             lastKnownArea = generalLocation,
             createdAt = now,
             updatedAt = now,
@@ -324,6 +324,7 @@ class CommunityAlertRepository {
     suspend fun getAlerts(): List<CommunityAlert> {
         val activeAlerts = alerts
             .whereEqualTo("status", "ACTIVE")
+            .whereEqualTo("communityPublished", true)
             .get()
             .await()
             .documents

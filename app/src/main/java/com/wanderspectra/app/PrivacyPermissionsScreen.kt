@@ -1,47 +1,219 @@
 package com.wanderspectra.app
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.firebase.auth.FirebaseAuth
+import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.ui.text.style.TextAlign
-import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.ui.graphics.Color
 
 
 @Composable
-fun PrivacyPermissionsContent() {
-    var childLocationEnabled by remember { mutableStateOf(false) }
-    var caregiverLocationEnabled by remember { mutableStateOf(false) }
-    var safetyCircleEnabled by remember { mutableStateOf(false) }
-    var communityAlertsEnabled by remember { mutableStateOf(false) }
+fun PrivacyPermissionsContent(
+    children: List<ChildProfile>,
+    locationChangeBlocked: Boolean
+) {
+    val context = LocalContext.current
+
+    var childLocationEnabled by remember {
+        mutableStateOf(
+            PrivacyPreferences.isChildLocationEnabled(context)
+        )
+    }
+
+    var childLocationLoading by remember {
+        mutableStateOf(false)
+    }
+
+    var showDisableLocationConfirmation by remember {
+        mutableStateOf(false)
+    }
+
+    fun updateChildLocationPreference(enabled: Boolean) {
+        if (childLocationLoading) return
+
+        if (!enabled && locationChangeBlocked) {
+            android.widget.Toast.makeText(
+                context,
+                "Location sharing cannot be disabled during an active incident.",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        PrivacyPreferences.setChildLocationEnabled(context, enabled)
+        childLocationEnabled = enabled
+
+        if (children.isEmpty()) return
+
+        childLocationLoading = true
+
+        var remaining = children.size
+        var synchronizationFailed = false
+
+        fun completeRequest(success: Boolean) {
+            if (!success) {
+                synchronizationFailed = true
+            }
+
+            remaining--
+
+            if (remaining == 0) {
+                childLocationLoading = false
+
+                if (synchronizationFailed) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Preference saved. Some wearables could not be synchronized.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        children.forEach { child ->
+            WearConnectionManager.getWearableForChild(
+                context = context,
+                childId = child.childId
+            ) { node ->
+                if (node == null) {
+                    completeRequest(false)
+                } else {
+                    WearConnectionManager.requestLocationPrivacy(
+                        context = context,
+                        nodeId = node.id,
+                        enabled = enabled
+                    ) { result ->
+                        completeRequest(
+                            result?.success == true &&
+                                    result.enabled == enabled
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var caregiverLocationEnabled by remember {
+        mutableStateOf(
+            CaregiverLocationManager.hasLocationPermission(context)
+        )
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                caregiverLocationEnabled =
+                    CaregiverLocationManager.hasLocationPermission(context)
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    var safetyCircleEnabled by remember {
+        mutableStateOf(
+            PrivacyPreferences.isSafetyCircleEnabled(context)
+        )
+    }
+    var communityAlertsEnabled by remember {
+        mutableStateOf(
+            PrivacyPreferences.isCommunityAlertsEnabled(context)
+        )
+    }
+
+    if (showDisableLocationConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showDisableLocationConfirmation = false
+            },
+            title = {
+                Text(
+                    text = "Disable Child Location?",
+                    color = EmergencyRed,
+                    fontFamily = Salsa
+                )
+            },
+            text = {
+                Text(
+                    text = "Disabling Child Location will stop wearable GPS sharing, automatic Safe Zone monitoring, and wearable location tracking during emergencies.",
+                    color = PrimaryBlue,
+                    fontFamily = Salsa
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDisableLocationConfirmation = false
+                        updateChildLocationPreference(false)
+                    }
+                ) {
+                    Text(
+                        text = "Disable",
+                        color = EmergencyRed,
+                        fontFamily = Salsa
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDisableLocationConfirmation = false
+                    }
+                ) {
+                    Text(
+                        text = "Cancel",
+                        color = PrimaryBlue,
+                        fontFamily = Salsa
+                    )
+                }
+            },
+            containerColor = CardCream
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -102,9 +274,22 @@ fun PrivacyPermissionsContent() {
 
                 PrivacySettingRow(
                     title = "Child Location",
-                    description = "Allow WanderSpectra to access the wearable's location for Safe Zone monitoring and location features.",
+                    description = "Allow WanderSpectra to access wearable locations for Safe Zone monitoring and location features.",
                     checked = childLocationEnabled,
-                    onCheckedChange = { childLocationEnabled = it }
+                    enabled = !childLocationLoading,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            updateChildLocationPreference(true)
+                        } else if (locationChangeBlocked) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Location sharing cannot be disabled during an active incident.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            showDisableLocationConfirmation = true
+                        }
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -113,7 +298,9 @@ fun PrivacyPermissionsContent() {
                     title = "Caregiver Location",
                     description = "Allow caregiver location when needed for map and location features.",
                     checked = caregiverLocationEnabled,
-                    onCheckedChange = { caregiverLocationEnabled = it }
+                    onCheckedChange = {
+                        CaregiverLocationManager.openLocationSettings(context)
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -130,7 +317,10 @@ fun PrivacyPermissionsContent() {
                     title = "Share with Safety Circle",
                     description = "Allow trusted Safety Circle members to receive information during an active elopement.",
                     checked = safetyCircleEnabled,
-                    onCheckedChange = { safetyCircleEnabled = it }
+                    onCheckedChange = { enabled ->
+                        PrivacyPreferences.setSafetyCircleEnabled(context, enabled)
+                        safetyCircleEnabled = enabled
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -139,7 +329,10 @@ fun PrivacyPermissionsContent() {
                     title = "Community Alerts",
                     description = "Allow the caregiver to issue Community Alerts during an active elopement.",
                     checked = communityAlertsEnabled,
-                    onCheckedChange = { communityAlertsEnabled = it }
+                    onCheckedChange = { enabled ->
+                        PrivacyPreferences.setCommunityAlertsEnabled(context, enabled)
+                        communityAlertsEnabled = enabled
+                    }
                 )
             }
         }
@@ -152,7 +345,8 @@ private fun PrivacySettingRow(
     title: String,
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -174,6 +368,7 @@ private fun PrivacySettingRow(
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
+                enabled = enabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = PrimaryBlue,
@@ -194,5 +389,41 @@ private fun PrivacySettingRow(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+object PrivacyPreferences {
+
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(
+            "privacy_permissions_${FirebaseAuth.getInstance().currentUser?.uid.orEmpty()}",
+            Context.MODE_PRIVATE
+        )
+
+    fun isChildLocationEnabled(context: Context): Boolean =
+        preferences(context).getBoolean("child_location_enabled", true)
+
+    fun setChildLocationEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit()
+            .putBoolean("child_location_enabled", enabled)
+            .apply()
+    }
+
+    fun isSafetyCircleEnabled(context: Context): Boolean =
+        preferences(context).getBoolean("safety_circle_enabled", true)
+
+    fun setSafetyCircleEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit()
+            .putBoolean("safety_circle_enabled", enabled)
+            .apply()
+    }
+
+    fun isCommunityAlertsEnabled(context: Context): Boolean =
+        preferences(context).getBoolean("community_alerts_enabled", true)
+
+    fun setCommunityAlertsEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit()
+            .putBoolean("community_alerts_enabled", enabled)
+            .apply()
     }
 }

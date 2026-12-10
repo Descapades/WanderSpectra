@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.wanderspectra.app.WearConnectionManager.publishSafeZoneDeletion
 import com.wanderspectra.app.ui.theme.CardCream
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
@@ -384,13 +385,13 @@ fun SafeZoneScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
+
                                     Button(
                                         onClick = { zoneToDelete = zone },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.85f)
+                                            .align(Alignment.CenterHorizontally)
+                                            .height(48.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = ZonePinkButton,
@@ -405,15 +406,20 @@ fun SafeZoneScreen(
                                         )
                                     }
 
+                                Spacer(Modifier.height(12.dp))
+
                                     Button(
                                         onClick = { onEditClick(zone.id) },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.85f)
+                                            .align(Alignment.CenterHorizontally)
+                                            .height(48.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = ZoneBlueButton,
                                             contentColor = SecondaryBlue
                                         ),
-                                        border = BorderStroke(1.dp, SecondaryBlue)
+                                        border = BorderStroke(1.dp, PrimaryBlue)
                                     ) {
                                         Text(
                                             "Edit",
@@ -421,7 +427,7 @@ fun SafeZoneScreen(
                                             fontSize = 16.sp
                                         )
                                     }
-                                }
+
 
                             }
                         }
@@ -431,15 +437,16 @@ fun SafeZoneScreen(
                 }
                  Button(
                     onClick = onAddClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 36.dp),
+                     modifier = Modifier
+                         .fillMaxWidth(0.70f)
+                         .align(Alignment.CenterHorizontally)
+                         .height(48.dp),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ZoneBlueButton,
                         contentColor = SecondaryBlue
                     ),
-                    border = BorderStroke(1.dp, SecondaryBlue)
+                    border = BorderStroke(1.dp, PrimaryBlue)
                 ) {
                     Text(
                         text = "Add Another",

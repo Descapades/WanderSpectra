@@ -1,21 +1,21 @@
 
 package com.wanderspectra.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.wanderspectra.app.ui.theme.WanderSpectraTheme
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import android.content.Intent
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.facebook.CallbackManager
 import com.google.firebase.auth.FirebaseAuth
+import com.wanderspectra.app.ui.theme.WanderSpectraTheme
+import kotlinx.coroutines.delay
 
 
 class MainActivity : ComponentActivity() {

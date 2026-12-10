@@ -1,11 +1,5 @@
 package com.wanderspectra.app
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.drawable.BitmapDrawable
 import android.location.Geocoder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,22 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.SafeMint
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
@@ -159,12 +142,11 @@ private fun HomeStatusCard(
     onChildMissing: (ChildProfile) -> Unit,
     onChildSelected: () -> Unit
 ) {
-
-    val wearableRepository = remember { WearableRepository() }
         val childMonitoringRepository = remember { ChildSafeZoneMonitoringRepository() }
         var childSafeZoneMonitoring by remember(child.childId) { mutableStateOf<ChildSafeZoneMonitoring?>(null) }
         val childName = child.preferredName.ifBlank { child.fullName }
         val context = LocalContext.current
+        val wearableRepository = remember { WearableRepository(context.applicationContext) }
         var wearableDeviceId by remember(child.childId) { mutableStateOf<String?>(null) }
         var watchConnected by remember { mutableStateOf<Boolean?>(null) }
         var previousWatchConnected by remember(child.childId) { mutableStateOf<Boolean?>(null) }
@@ -439,14 +421,15 @@ private fun HomeStatusCard(
                         }
                     },
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(0.85f)
+                        .align(Alignment.CenterHorizontally)
                         .height(48.dp),
                     shape = RoundedCornerShape(9.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HomeButtonBlue,
                         contentColor = SecondaryBlue
                     ),
-                    border = BorderStroke(1.dp, SecondaryBlue)
+                    border = BorderStroke(1.dp, PrimaryBlue)
                 ) {
                     Text(
                         text = if (isSoundPlaying) "Stop Sound" else "Play Sound",
@@ -460,7 +443,8 @@ private fun HomeStatusCard(
                 Button(
                     onClick = { onChildMissing(child) },
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(0.85f)
+                        .align(Alignment.CenterHorizontally)
                         .height(48.dp),
                     shape = RoundedCornerShape(9.dp),
                     colors = ButtonDefaults.buttonColors(

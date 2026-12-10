@@ -49,6 +49,7 @@ import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.ButtonYellow
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.LightCard
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
@@ -679,10 +680,15 @@ fun OnboardingField(
             },
         shape = RoundedCornerShape(10.dp),
         colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = PrimaryBlue,
+            unfocusedTextColor = PrimaryBlue,
+            focusedLabelColor = PrimaryBlue,
+            unfocusedLabelColor = PrimaryBlue,
+            cursorColor = PrimaryBlue,
+            focusedContainerColor = LightCard,
+            unfocusedContainerColor = LightCard,
             focusedBorderColor = PrimaryBlue,
             unfocusedBorderColor = PrimaryBlue,
-            focusedContainerColor = CardCream,
-            unfocusedContainerColor = CardCream
         )
     )
 

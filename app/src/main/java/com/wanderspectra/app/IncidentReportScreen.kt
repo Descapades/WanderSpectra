@@ -1,88 +1,94 @@
 package com.wanderspectra.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.location.Location
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.firebase.Timestamp
-import com.wanderspectra.app.ui.theme.BackgroundCream
-import com.wanderspectra.app.ui.theme.EmergencyRed
-import com.wanderspectra.app.ui.theme.PrimaryBlue
-import com.wanderspectra.app.ui.theme.Salsa
-import java.text.SimpleDateFormat
-import java.util.Locale
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.remember
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.firebase.Timestamp
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
-import androidx.compose.runtime.LaunchedEffect
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.LatLngBounds
-import android.location.Location
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.platform.LocalContext
-import com.google.android.gms.maps.model.BitmapDescriptor
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import com.wanderspectra.app.ui.theme.BackgroundCream
+import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.CardCream
+import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
+import com.wanderspectra.app.ui.theme.Salsa
+import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import com.wanderspectra.app.ui.theme.ButtonRed
-import com.wanderspectra.app.ui.theme.SecondaryRed
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun IncidentReportScreen(
     report: IncidentRecord,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBackHandlerChanged: ((() -> Unit)?) -> Unit = {},
+    onBackAvailabilityChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var incidentNotes by remember(report.incidentId) { mutableStateOf(report.notes) }
+    var incidentPossibleTrigger by remember(report.incidentId) { mutableStateOf(report.possibleTrigger) }
+    var showNotesScreen by remember(report.incidentId) { mutableStateOf(false) }
 
-    var incidentNotes by remember(report.incidentId) {
-        mutableStateOf(report.notes)
+    LaunchedEffect(showNotesScreen) {
+        onBackAvailabilityChanged(showNotesScreen)
+
+        onBackHandlerChanged(
+            if (showNotesScreen) {
+                { showNotesScreen = false }
+            } else {
+                null
+            }
+        )
     }
 
-    var incidentPossibleTrigger by remember(report.incidentId) {
-        mutableStateOf(report.possibleTrigger)
-    }
-
-    var showNotesScreen by remember(report.incidentId) {
-        mutableStateOf(false)
-    }
-
-    var notesDraft by remember(report.incidentId) {
-        mutableStateOf(report.notes)
-    }
-
-    var destinationAddress by remember(report.incidentId) {
-        mutableStateOf("Not recorded")
-    }
+    var notesDraft by remember(report.incidentId) { mutableStateOf(report.notes) }
+    var destinationAddress by remember(report.incidentId) { mutableStateOf("Not recorded") }
 
     LaunchedEffect(
         report.incidentId,
@@ -195,9 +201,11 @@ fun IncidentReportScreen(
     ) {
         Text(
             text = "Incident Report",
+            modifier = Modifier.fillMaxWidth(),
             color = EmergencyRed,
             fontFamily = TanSongbird,
-            fontSize = 22.sp
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center
         )
 
         Column(

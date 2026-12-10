@@ -1,24 +1,25 @@
 package com.wanderspectra.wear.presentation
 
 import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.BatteryManager
-import android.util.Log
-import com.google.android.gms.wearable.MessageEvent
-import com.google.android.gms.wearable.Wearable
-import com.google.android.gms.wearable.WearableListenerService
-import com.wanderspectra.wear.location.WearLocationManager
-import org.json.JSONObject
-import android.content.Intent
+import android.os.Build
 import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.util.Log
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
-import android.os.Vibrator
-import android.media.AudioAttributes
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.wearable.WearableListenerService
 import com.wanderspectra.wear.R
-import android.os.Build
-import android.os.VibratorManager
+import com.wanderspectra.wear.location.WearLocationManager
+import com.wanderspectra.wear.location.WearLocationPreferences
+import org.json.JSONObject
 
 class WearConnectionListenerService : WearableListenerService() {
 
@@ -28,6 +29,8 @@ class WearConnectionListenerService : WearableListenerService() {
         private const val CONNECTED_PATH = "/wanderspectra/connected"
         private const val LOCATION_PATH = "/wanderspectra/location"
         private const val LOCATION_RESPONSE_PATH = "/wanderspectra/location_response"
+        private const val LOCATION_PRIVACY_PATH = "/wanderspectra/location/privacy"
+        private const val LOCATION_PRIVACY_RESPONSE_PATH = "/wanderspectra/location/privacy_response"
         private const val PLAY_SOUND_PATH = "/wanderspectra/play_sound"
         private const val STOP_SOUND_PATH = "/wanderspectra/stop_sound"
         private const val ELOPEMENT_PATH = "/wanderspectra/elopement"
@@ -165,7 +168,97 @@ class WearConnectionListenerService : WearableListenerService() {
                     }
                 }
 
+                if (messageEvent.path == LOCATION_PATH ||
+                    messageEvent.path == CONNECT_PATH
+                ) {
+                    val caregiverNodeId = getSharedPreferences(
+                        "wanderspectra_connection",
+                        Context.MODE_PRIVATE
+                    ).getString("caregiverNodeId", null)
+
+                    if (caregiverNodeId != messageEvent.sourceNodeId) {
+                        Log.w(TAG, "Ignoring unauthorized location request")
+                        return
+                    }
+
+                    try {
+                        val request = JSONObject(
+                            messageEvent.data.toString(Charsets.UTF_8)
+                        )
+
+                        if (request.has("locationPrivacyEnabled")) {
+                            val enabled = request.getBoolean("locationPrivacyEnabled")
+                            val currentEnabled =
+                                WearLocationPreferences.isLocationEnabled(this)
+
+                            if (enabled != currentEnabled &&
+                                (enabled || !WearSafetyStateRepository.isElopementDetected.value)
+                            ) {
+                                if (WearLocationPreferences.setLocationEnabled(this, enabled)) {
+                                    Log.d(TAG, "Location privacy synchronized: enabled=$enabled")
+                                    val serviceIntent = Intent(
+                                        this,
+                                        WearGeofenceMonitoringService::class.java
+                                    )
+
+                                    if (!enabled) {
+                                        stopService(serviceIntent)
+                                    } else if (WearLocationManager.hasLocationPermission(this)) {
+                                        try {
+                                            androidx.core.content.ContextCompat
+                                                .startForegroundService(this, serviceIntent)
+                                        } catch (e: Exception) {
+                                            Log.e(TAG, "Unable to restart monitoring", e)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Unable to synchronize location privacy", e)
+                    }
+                }
+
                 val batteryLevel = getBatteryLevel()
+
+                val includeLocation = try {
+                    JSONObject(
+                        messageEvent.data.toString(Charsets.UTF_8)
+                    ).optBoolean("includeLocation", true)
+                } catch (_: Exception) {
+                    true
+                }
+
+                if (!includeLocation ||
+                    !WearLocationPreferences.isLocationEnabled(this)
+                ) {
+                    val responseJson = JSONObject().apply {
+                        put("batteryLevel", batteryLevel)
+                        put("latitude", JSONObject.NULL)
+                        put("longitude", JSONObject.NULL)
+                        put("accuracy", 0.0)
+                        put("timestamp", 0L)
+                    }
+
+                    val responsePath =
+                        if (messageEvent.path == LOCATION_PATH) {
+                            LOCATION_RESPONSE_PATH
+                        } else {
+                            CONNECTED_PATH
+                        }
+
+                    Wearable.getMessageClient(this)
+                        .sendMessage(
+                            messageEvent.sourceNodeId,
+                            responsePath,
+                            responseJson.toString().toByteArray(Charsets.UTF_8)
+                        )
+                        .addOnFailureListener { exception ->
+                            Log.e(TAG, "Failed to send battery-only response", exception)
+                        }
+
+                    return
+                }
 
                 WearLocationManager.fetchLocation(this) { locationData ->
                     val activeSafeZone =
@@ -208,6 +301,10 @@ class WearConnectionListenerService : WearableListenerService() {
                             Log.e(TAG, "Failed to send response to caregiver app", exception)
                         }
                 }
+            }
+
+            LOCATION_PRIVACY_PATH -> {
+                handleLocationPrivacyRequest(messageEvent)
             }
 
             OPEN_APP_PATH -> {
@@ -299,6 +396,12 @@ class WearConnectionListenerService : WearableListenerService() {
 
                     WearSafeZoneStorage.save(this, safeZone)
                     WearSafetyStateRepository.updateActiveSafeZone(safeZone)
+                    if (!WearLocationPreferences.isLocationEnabled(this) ||
+                        !WearLocationManager.hasLocationPermission(this)
+                    ) {
+                        Log.d(TAG, "Monitoring not started: location sharing or permission disabled")
+                        return
+                    }
 
                         val serviceIntent = Intent(
                             this,
@@ -323,6 +426,92 @@ class WearConnectionListenerService : WearableListenerService() {
                     Log.e(TAG, "Failed to parse safezone payload", e)
                 }
             }
+        }
+    }
+
+    private fun handleLocationPrivacyRequest(messageEvent: MessageEvent) {
+        val caregiverNodeId = getSharedPreferences(
+            "wanderspectra_connection",
+            Context.MODE_PRIVATE
+        ).getString("caregiverNodeId", null)
+
+        if (caregiverNodeId != messageEvent.sourceNodeId) {
+            Log.w(TAG, "Ignoring unauthorized location privacy request")
+            return
+        }
+
+        try {
+            val request = JSONObject(
+                messageEvent.data.toString(Charsets.UTF_8)
+            )
+
+            val requestId = request.getString("requestId")
+            var success = true
+
+            if (request.has("enabled")) {
+                val enabled = request.getBoolean("enabled")
+
+                if (!enabled &&
+                    WearSafetyStateRepository.isElopementDetected.value
+                ) {
+                    success = false
+                } else {
+                    success = WearLocationPreferences.setLocationEnabled(
+                        this,
+                        enabled
+                    )
+
+                    if (success) {
+                        val serviceIntent = Intent(
+                            this,
+                            WearGeofenceMonitoringService::class.java
+                        )
+
+                        if (!enabled) {
+                            stopService(serviceIntent)
+                        } else if (
+                            WearLocationManager.hasLocationPermission(this)
+                        ) {
+                            try {
+                                androidx.core.content.ContextCompat
+                                    .startForegroundService(this, serviceIntent)
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Unable to restart monitoring", e)
+                            }
+                        }
+                    }
+                }
+            }
+
+            val response = JSONObject().apply {
+                put("requestId", requestId)
+                put("success", success)
+                put(
+                    "enabled",
+                    WearLocationPreferences.isLocationEnabled(
+                        this@WearConnectionListenerService
+                    )
+                )
+                put(
+                    "permissionGranted",
+                    WearLocationManager.hasLocationPermission(
+                        this@WearConnectionListenerService
+                    )
+                )
+            }
+
+            Wearable.getMessageClient(this)
+                .sendMessage(
+                    messageEvent.sourceNodeId,
+                    LOCATION_PRIVACY_RESPONSE_PATH,
+                    response.toString().toByteArray(Charsets.UTF_8)
+                )
+                .addOnFailureListener {
+                    Log.e(TAG, "Failed to send location privacy response", it)
+                }
+
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to process location privacy request", e)
         }
     }
 

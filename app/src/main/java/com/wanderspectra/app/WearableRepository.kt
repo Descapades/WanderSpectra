@@ -1,9 +1,12 @@
 package com.wanderspectra.app
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
-class WearableRepository {
+class WearableRepository(
+    private val context: Context
+) {
 
     private val auth = FirebaseAuth.getInstance()
     private val firestore = FirebaseFirestore.getInstance()
@@ -22,8 +25,19 @@ class WearableRepository {
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        val wearableToSave =
+            if (PrivacyPreferences.isChildLocationEnabled(context)) {
+                wearable
+            } else {
+                wearable.copy(
+                    latitude = null,
+                    longitude = null,
+                    locationTimestamp = 0L
+                )
+            }
+
         wearableDocument(childId)
-            .set(wearable)
+            .set(wearableToSave)
             .addOnSuccessListener {
                 onSuccess()
             }
@@ -41,8 +55,18 @@ class WearableRepository {
             .get()
             .addOnSuccessListener { document ->
                 if (document.exists()) {
+                    val wearable = document.toObject(Wearable::class.java)
+
                     onSuccess(
-                        document.toObject(Wearable::class.java)
+                        if (PrivacyPreferences.isChildLocationEnabled(context)) {
+                            wearable
+                        } else {
+                            wearable?.copy(
+                                latitude = null,
+                                longitude = null,
+                                locationTimestamp = 0L
+                            )
+                        }
                     )
                 } else {
                     onSuccess(null)
@@ -61,6 +85,12 @@ class WearableRepository {
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        if (!PrivacyPreferences.isChildLocationEnabled(context)) {
+            onFailure(
+                IllegalStateException("Child location sharing is disabled.")
+            )
+            return
+        }
         val updates = mapOf(
             "latitude" to latitude,
             "longitude" to longitude,

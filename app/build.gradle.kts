@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.compose.foundation.layout)
+    implementation(libs.foundation)
     testImplementation(libs.junit)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     androidTestImplementation(libs.androidx.junit)
