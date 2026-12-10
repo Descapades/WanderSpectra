@@ -63,10 +63,6 @@
         android:name=".presentation.WearGeofenceMonitoringService"
         android:exported="false"
         android:foregroundServiceType="location" />
-        <service
-            android:name=".presentation.WearGeofenceMonitoringService"
-            android:exported="false"
-            android:foregroundServiceType="location" />
     </application>
 
 </manifest>
