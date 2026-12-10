@@ -31,21 +31,37 @@ class ElopementWorkflow {
             val lat = wearable?.latitude
             val lng = wearable?.longitude
             val valid = lat != null && lng != null && lat.isFinite() && lng.isFinite()
-                && lat in -90.0..90.0 && lng in -180.0..180.0
-            val incident = Incident(
-                childId = childId,
-                caregiverId = caregiverId,
-                status = "open",
-                startTime = confirmedAt,
-                lastKnownLat = if (valid) lat else null,
-                lastKnownLng = if (valid) lng else null
-            )
-            IncidentRepository().startIncident(incident) { ok, message, id ->
-                val detail = if (ok) {
-                    if (valid) "$message. Last reported wearable location recorded."
-                    else "$message. Wearable location unavailable."
-                } else message
-                onDone(ok, detail, id)
+                    && lat in -90.0..90.0 && lng in -180.0..180.0
+
+            if (valid) {
+                val incident = Incident(
+                    childId = childId,
+                    caregiverId = caregiverId,
+                    status = "open",
+                    startTime = confirmedAt,
+                    lastKnownLat = lat,
+                    lastKnownLng = lng
+                )
+                IncidentRepository().startIncident(incident) { ok, message, id ->
+                    val detail = if (ok) "$message. Last reported wearable location recorded." else message
+                    onDone(ok, detail, id)
+                }
+            } else {
+                SafeZoneRepository().getLatest { zone ->
+                    val incident = Incident(
+                        childId = childId,
+                        caregiverId = caregiverId,
+                        status = "open",
+                        startTime = confirmedAt,
+                        lastKnownLat = zone?.lat,
+                        lastKnownLng = zone?.lng,
+                        safeZoneId = zone?.id
+                    )
+                    IncidentRepository().startIncident(incident) { ok, message, id ->
+                        val detail = if (ok) "$message. Using saved Safe Zone location (wearable unavailable)." else message
+                        onDone(ok, detail, id)
+                    }
+                }
             }
         }
         timeout = Runnable { save(null) }

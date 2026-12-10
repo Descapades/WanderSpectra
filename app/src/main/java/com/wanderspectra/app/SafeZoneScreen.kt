@@ -342,8 +342,18 @@ fun SafeZoneScreen(
                                                     fontSize = 12.sp
                                                 )
                                             }
+
+                                            if (settings?.overrideActive == true) {
+                                                Text(
+                                                    text = "Override on – manually enabled at ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date())}",
+                                                    color = ZoneRed,
+                                                    fontFamily = Salsa,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(top = 2.dp)
+                                                )
+                                            }
                                         }
-                                    }
+                                }
 
 
                                 val zoneStatus = monitoringStatuses[zone.id].orEmpty()
@@ -356,7 +366,6 @@ fun SafeZoneScreen(
                                         fontSize = 12.sp
                                     )
                                 }
-
                                 Spacer(Modifier.height(8.dp))
 
                                 ZoneDetail(

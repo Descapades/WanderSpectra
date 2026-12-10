@@ -397,13 +397,22 @@ fun SafeZoneSettingsContent(
             fontSize = 14.sp,
             modifier = Modifier.padding(top = 16.dp)
         )
+        if (!alwaysOn && selectedDays.isEmpty()) {
+            Text(
+                text = "Select at least one day for a custom schedule.",
+                color = EmergencyRed,
+                fontFamily = Salsa,
+                fontSize = 16.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         Button(
             enabled = !isSaving,
             onClick = {
                 if (isSaving) return@Button
 
-                if (name.isBlank()) {
-                    status = "Name cannot be empty"
+                if (!alwaysOn && selectedDays.isEmpty()) {
                     return@Button
                 }
                 val lat = latText.toDoubleOrNull()
