@@ -87,6 +87,8 @@ fun AppShell(
     onSignOut: () -> Unit
 ) {
     var showSettingsMenu by remember { mutableStateOf(false) }
+    var helpTopicOpen by remember { mutableStateOf(false) }
+    var helpTopicBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showChildProfileMenu by remember { mutableStateOf(false) }
     var showIncidentHistoryMenu by remember { mutableStateOf(false) }
     var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
@@ -513,7 +515,8 @@ fun AppShell(
                             )
                             AppDestination.SHARE_WANDERSPECTRA -> ShareWanderSpectraContent()
                             AppDestination.HELP_ABOUT -> HelpAboutContent(
-                                onTopicVisibilityChanged = { helpTopicOpen = it }
+                                onTopicVisibilityChanged = { helpTopicOpen = it },
+                                onBackHandlerChanged = { helpTopicBackHandler = it }
                             )
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
                                 childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
@@ -977,11 +980,15 @@ fun AppShell(
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
-
-                            if (currentDestination != AppDestination.HELP_ABOUT || !helpTopicOpen) {
                                 androidx.compose.material3.TextButton(
                                     onClick = {
                                         when {
+                                            currentDestination == AppDestination.HELP_ABOUT &&
+                                                    helpTopicOpen &&
+                                                    helpTopicBackHandler != null -> {
+                                                helpTopicBackHandler?.invoke()
+                                            }
+
                                             currentDestination == AppDestination.COMMUNITY &&
                                                     communityCanGoBack &&
                                                     communityBackHandler != null -> {
@@ -1030,7 +1037,6 @@ fun AppShell(
                                         fontSize = 18.sp
                                     )
                                 }
-                            }
                         }
                     }
 

@@ -7,8 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -43,25 +46,47 @@ import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
+import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.wanderspectra.app.ui.theme.PrimaryBlue
+import androidx.compose.ui.Alignment
 
 @Composable
-fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
+fun HelpAboutContent(
+    onTopicVisibilityChanged: (Boolean) -> Unit = {},
+    onBackHandlerChanged: ((() -> Unit)?) -> Unit = {}
+) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var aboutExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
     val indexScroll = rememberScrollState()
     val selectedTopic = helpTopics.firstOrNull { it.id == selectedTopicId }
-    SideEffect { onTopicVisibilityChanged(selectedTopic != null) }
-    DisposableEffect(Unit) {
-        onDispose { onTopicVisibilityChanged(false) }
+    SideEffect {
+        onTopicVisibilityChanged(selectedTopic != null)
+
+        onBackHandlerChanged(
+            if (selectedTopic != null) {
+                { selectedTopicId = null }
+            } else {
+                null
+            }
+        )
     }
+    DisposableEffect(Unit) {
+        onDispose {
+            onTopicVisibilityChanged(false)
+            onBackHandlerChanged(null)
+        }
+    }
+
     BackHandler(enabled = selectedTopic != null) { selectedTopicId = null }
     if (selectedTopic != null) {
         key(selectedTopic.id) {
             HelpTopicPage(
                 selectedTopic,
-                onBack = { selectedTopicId = null },
                 onOpenTopic = { selectedTopicId = it }
             )
         }
@@ -97,45 +122,29 @@ fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(indexScroll)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = "Help & About",
-            color = EmergencyRed,
-            fontFamily = TanSongbird,
-            fontSize = 22.sp,
-            modifier = Modifier.semantics { heading() }
-        )
-        OutlinedTextField(
+        OnboardingField(
+            label = "Search help topics",
+            placeholder = "Try alerts, profiles or notes",
             value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search help topics", fontFamily = Salsa) },
-            placeholder = { Text("Try alerts, profiles or notes", fontFamily = Salsa) },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Salsa, fontSize = 16.sp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = SecondaryBlue,
-                unfocusedTextColor = SecondaryBlue,
-                cursorColor = SecondaryBlue,
-                focusedBorderColor = SecondaryBlue,
-                unfocusedBorderColor = SecondaryBlue,
-                focusedLabelColor = SecondaryBlue,
-                unfocusedLabelColor = SecondaryBlue,
-                focusedPlaceholderColor = SecondaryBlue,
-                unfocusedPlaceholderColor = SecondaryBlue
-            ),
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    TextButton(onClick = { searchQuery = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Clear", color = SecondaryBlue, fontFamily = Salsa)
-                    }
-                }
-            }
+            onValueChange = { searchQuery = it }
         )
+
+        if (searchQuery.isNotEmpty()) {
+            TextButton(
+                onClick = { searchQuery = "" },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(
+                    text = "Clear",
+                    color = PrimaryBlue,
+                    fontFamily = Salsa
+                )
+            }
+        }
         if (searchQuery.isNotBlank()) {
             HelpAboutText(if (matchingTopics.isEmpty())
                 "No matching topics. Try another word or clear the search."
@@ -150,11 +159,20 @@ fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
                     onClick = { selectedTopicId = topic.id },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text(topic.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                    Text(
+                        topic.title,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Start,
+                        color = PrimaryBlue,
+                        fontFamily = Salsa,
+                        fontSize = 16.sp
+                    )
                 }
             }
         }
-        }
+    }
+        Spacer(modifier = Modifier.height(16.dp))
+
         if (troubleshootingMatches.isNotEmpty()) {
         HelpAboutCard {
             HelpAboutHeading("Troubleshooting")
@@ -163,14 +181,25 @@ fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
                     onClick = { selectedTopicId = topic.id },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text(topic.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                    Text(
+                        topic.title,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Start,
+                        color = PrimaryBlue,
+                        fontFamily = Salsa,
+                        fontSize = 16.sp
+                    )
                 }
             }
         }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         HelpAboutCard {
             TextButton(
                 onClick = { aboutExpanded = !aboutExpanded },
+                contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
@@ -179,12 +208,22 @@ fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
                     }
             ) {
                 Text(
-                    text = if (aboutExpanded) "About WanderSpectra — hide" else "About WanderSpectra — show",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Start,
-                    color = SecondaryBlue,
+                    text = buildAnnotatedString {
+                        append("About WanderSpectra  ")
+
+                        withStyle(
+                            style = SpanStyle(
+                                color = PrimaryBlue,
+                                fontSize = 14.sp
+                            )
+                        ) {
+                            append(if (aboutExpanded) " — hide" else " — show")
+                        }
+                    },
+                    color = SecondaryRed,
                     fontFamily = Salsa,
-                    fontSize = 18.sp
+                    fontSize = 22.sp,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             if (aboutExpanded) {
@@ -194,11 +233,17 @@ fun HelpAboutContent(onTopicVisibilityChanged: (Boolean) -> Unit = {}) {
                 HelpAboutText("Elopement Mode brings the child’s emergency information and response tools together. Caregivers can coordinate help and mark the child safe when the incident has ended.")
             }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         HelpAboutCard {
             HelpAboutHeading("Important to know")
             HelpAboutText("WanderSpectra supports caregiver supervision and response. Location and alerts depend on device permissions, connectivity, battery and available services. A displayed location may be the most recently available location.")
             HelpAboutText("The emergency services shortcut helps you access emergency assistance. It does not automatically contact or dispatch emergency responders.")
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         HelpAboutCard {
             HelpAboutHeading("Project team")
             HelpAboutText("Developed as a Full Sail University Capstone project by Destin Champlin, Logan Martinelli, George Irby and Rafael Ramos.")
@@ -229,11 +274,10 @@ private fun HelpAboutCard(content: @Composable () -> Unit) {
 private fun HelpAboutHeading(text: String) {
     Text(
         text = text,
-        color = SecondaryBlue,
+        color = SecondaryRed,
         fontFamily = Salsa,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        modifier = Modifier.semantics { heading() }
+        fontSize = 24.sp,
+        modifier = Modifier.fillMaxWidth()
     )
 }
 
@@ -250,16 +294,13 @@ private fun HelpAboutText(text: String) {
 
 
 @Composable
-private fun HelpTopicPage(topic: HelpTopic, onBack: () -> Unit, onOpenTopic: (String) -> Unit) {
+private fun HelpTopicPage(topic: HelpTopic, onOpenTopic: (String) -> Unit) {
     val context = LocalContext.current
     var settingsError by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Back to Help & About", color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
-        }
         HelpAboutHeading(topic.title)
         HelpAboutText(topic.introduction)
         topic.sections.forEach { section ->
