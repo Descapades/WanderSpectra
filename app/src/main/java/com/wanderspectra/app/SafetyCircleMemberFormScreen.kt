@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,7 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
+import androidx.compose.foundation.layout.imePadding
 
 @Composable
 fun SafetyCircleMemberFormScreen(
@@ -104,6 +106,7 @@ fun SafetyCircleMemberFormScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .background(
                 color = CardCream,
                 shape = RoundedCornerShape(12.dp)
@@ -258,7 +261,7 @@ fun SafetyCircleMemberFormScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp),
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
@@ -376,7 +379,7 @@ fun SafetyCircleMemberFormScreen(
                     !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,

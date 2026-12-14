@@ -55,6 +55,9 @@ import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 @Composable
 fun OnboardingScreen(
@@ -402,7 +405,7 @@ fun OnboardingScreen(
                     text = "Upload Child Profile Picture",
                     color = SecondaryBlue,
                     fontFamily = Salsa,
-                    fontSize = 11.sp
+                    fontSize = 14.sp
                 )
 
                 Spacer(modifier = Modifier.height(5.dp))
@@ -659,7 +662,13 @@ fun OnboardingField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = label },
+        textStyle = LocalTextStyle.current.copy(
+            fontFamily = Salsa,
+            color = SecondaryBlue
+        ),
         placeholder = {
             Text(
                 text = placeholder,
@@ -680,11 +689,11 @@ fun OnboardingField(
             },
         shape = RoundedCornerShape(10.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = PrimaryBlue,
-            unfocusedTextColor = PrimaryBlue,
-            focusedLabelColor = PrimaryBlue,
-            unfocusedLabelColor = PrimaryBlue,
-            cursorColor = PrimaryBlue,
+            focusedTextColor = SecondaryBlue,
+            unfocusedTextColor = SecondaryBlue,
+            focusedLabelColor = SecondaryBlue,
+            unfocusedLabelColor = SecondaryBlue,
+            cursorColor = SecondaryBlue,
             focusedContainerColor = LightCard,
             unfocusedContainerColor = LightCard,
             focusedBorderColor = PrimaryBlue,

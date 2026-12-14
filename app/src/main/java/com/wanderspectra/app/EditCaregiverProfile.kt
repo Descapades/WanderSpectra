@@ -32,6 +32,7 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
+import androidx.compose.foundation.layout.imePadding
 
 
 @Composable
@@ -64,6 +65,7 @@ fun EditCaregiverProfile(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .background(
                 color = CardCream,
                 shape = RoundedCornerShape(12.dp)

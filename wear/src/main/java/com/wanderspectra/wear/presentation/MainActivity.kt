@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,8 @@ import com.wanderspectra.wear.location.WearLocationPreferences
 import com.wanderspectra.wear.presentation.theme.PrimaryBlue
 import com.wanderspectra.wear.presentation.theme.WanderSpectraTheme
 import java.util.concurrent.TimeUnit
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 
 private val BackgroundCream = Color(0xFFEEE9D5)
@@ -160,6 +163,7 @@ fun SafeScreen(childName: String = "") {
                 .width(200.dp)
                 .height(100.dp)
                 .offset(y = 40.dp)
+                .semantics { contentDescription = greeting }
         ) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = PrimaryBlue.toArgb()

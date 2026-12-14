@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
@@ -40,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -261,7 +264,13 @@ fun SightingReportScreen(
                             customHour = it
                         }
                     },
-                    label = { Text("Hour") },
+                    label = {
+                        Text("Hour", fontFamily = Salsa, color = SightingDarkBlue)
+                    },
+                    textStyle = LocalTextStyle.current.copy(
+                        fontFamily = Salsa,
+                        color = SightingDarkBlue
+                    ),
                     modifier = Modifier.width(82.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -278,7 +287,13 @@ fun SightingReportScreen(
                             customMinute = it
                         }
                     },
-                    label = { Text("Min") },
+                    label = {
+                        Text("Min", fontFamily = Salsa, color = SightingDarkBlue)
+                    },
+                    textStyle = LocalTextStyle.current.copy(
+                        fontFamily = Salsa,
+                        color = SightingDarkBlue
+                    ),
                     modifier = Modifier.width(82.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -393,6 +408,10 @@ fun SightingReportScreen(
         OutlinedTextField(
             value = details,
             onValueChange = { details = it },
+            textStyle = LocalTextStyle.current.copy(
+                fontFamily = Salsa,
+                color = SightingDarkBlue
+            ),
             placeholder = {
                 Text(
                     text = "Add any helpful details...",
@@ -402,12 +421,15 @@ fun SightingReportScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(170.dp),
+                .heightIn(min = 170.dp)
+                .semantics { contentDescription = "Sighting details" },
             shape = RoundedCornerShape(10.dp),
             maxLines = 6,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = SightingBlue,
-                unfocusedBorderColor = SightingBlue
+                unfocusedBorderColor = SightingBlue,
+                focusedTextColor = SightingDarkBlue,
+                unfocusedTextColor = SightingDarkBlue,
             )
         )
 
