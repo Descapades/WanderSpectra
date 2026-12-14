@@ -114,6 +114,7 @@ fun AppShell(
     var caregiverAccountBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
     var caregiverAccountCanGoBack by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val internetAvailable = rememberPhoneInternetAvailable()
     val caregiverUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     var emergencyChildName by remember { mutableStateOf("") }
     var emergencyChildId by remember { mutableStateOf("") }
@@ -297,6 +298,10 @@ fun AppShell(
                     )
                 }
             }
+
+            PhoneConnectivityBanner(
+                internetAvailable = internetAvailable
+            )
 
             Box(
                 modifier = Modifier

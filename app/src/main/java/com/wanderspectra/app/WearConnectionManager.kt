@@ -188,6 +188,84 @@ object WearConnectionManager {
         )
     }
 
+    private fun requestResponse(
+        context: Context,
+        nodeId: String,
+        requestPath: String,
+        responsePath: String,
+        payload: ByteArray,
+        onResult: (WearableLocationResult) -> Unit
+    ) {
+        val client = Wearable.getMessageClient(context)
+        val handler = Handler(Looper.getMainLooper())
+        val completed = AtomicBoolean(false)
+
+        val unavailable = WearableLocationResult(
+            connected = false,
+            batteryLevel = -1,
+            timestamp = 0L
+        )
+
+        lateinit var listener: MessageClient.OnMessageReceivedListener
+        lateinit var timeout: Runnable
+
+        fun finish(result: WearableLocationResult) {
+            if (!completed.compareAndSet(false, true)) return
+
+            handler.removeCallbacks(timeout)
+            client.removeListener(listener)
+
+            handler.post {
+                onResult(result)
+            }
+        }
+
+        listener = MessageClient.OnMessageReceivedListener { event ->
+            if (
+                event.sourceNodeId == nodeId &&
+                event.path == responsePath
+            ) {
+                finish(
+                    parseLocationResponse(
+                        event.data.toString(Charsets.UTF_8)
+                    )
+                )
+            }
+        }
+
+        timeout = Runnable {
+            Log.w(TAG, "Wearable request timed out: $requestPath")
+            finish(unavailable)
+        }
+
+        handler.postDelayed(timeout, 15_000L)
+
+        client.addListener(listener)
+            .addOnSuccessListener {
+                if (completed.get()) {
+                    client.removeListener(listener)
+                } else {
+                    client.sendMessage(nodeId, requestPath, payload)
+                        .addOnFailureListener { exception ->
+                            safeLogE(
+                                TAG,
+                                "Wearable request failed: $requestPath",
+                                exception
+                            )
+                            finish(unavailable)
+                        }
+                }
+            }
+            .addOnFailureListener { exception ->
+                safeLogE(
+                    TAG,
+                    "Unable to register wearable response listener",
+                    exception
+                )
+                finish(unavailable)
+            }
+    }
+
     fun sendConnectionRequest(
         context: Context,
         nodeId: String,
@@ -195,66 +273,33 @@ object WearConnectionManager {
         childId: String,
         onResult: (Boolean, Int, Double?, Double?) -> Unit
     ) {
-        val messageClient = Wearable.getMessageClient(context)
+        val locationEnabled =
+            PrivacyPreferences.isChildLocationEnabled(context)
 
-        lateinit var responseListener: MessageClient.OnMessageReceivedListener
+        val payload = JSONObject().apply {
+            put("childName", childName)
+            put("childId", childId)
+            put("includeLocation", locationEnabled)
+            put("locationPrivacyEnabled", locationEnabled)
+        }.toString().toByteArray(Charsets.UTF_8)
 
-        responseListener =
-            MessageClient.OnMessageReceivedListener { messageEvent: MessageEvent ->
+        requestResponse(
+            context = context,
+            nodeId = nodeId,
+            requestPath = CONNECT_PATH,
+            responsePath = CONNECTED_PATH,
+            payload = payload
+        ) { result ->
+            val currentLocationEnabled =
+                PrivacyPreferences.isChildLocationEnabled(context)
 
-                if (
-                    (messageEvent.path == CONNECTED_PATH || messageEvent.path == LOCATION_RESPONSE_PATH) &&
-                    messageEvent.sourceNodeId == nodeId
-                ) {
-                    val rawPayload = messageEvent.data.toString(Charsets.UTF_8)
-                    val result = parseLocationResponse(rawPayload)
-
-                    messageClient.removeListener(responseListener)
-
-                    val locationEnabled =
-                        PrivacyPreferences.isChildLocationEnabled(context)
-
-                    onResult(
-                        true,
-                        result.batteryLevel,
-                        if (locationEnabled) result.latitude else null,
-                        if (locationEnabled) result.longitude else null
-                    )
-                }
-            }
-
-        messageClient.addListener(responseListener)
-
-        messageClient
-            .sendMessage(
-                nodeId,
-                CONNECT_PATH,
-                JSONObject().apply {
-                    val locationEnabled =
-                        PrivacyPreferences.isChildLocationEnabled(context)
-
-                    put("childName", childName)
-                    put("childId", childId)
-                    put("includeLocation", locationEnabled)
-                    put("locationPrivacyEnabled", locationEnabled)
-                }.toString().toByteArray(Charsets.UTF_8)
+            onResult(
+                result.connected,
+                result.batteryLevel,
+                if (currentLocationEnabled) result.latitude else null,
+                if (currentLocationEnabled) result.longitude else null
             )
-            .addOnFailureListener { exception ->
-                safeLogE(
-                    TAG,
-                    "Failed to send connection request",
-                    exception
-                )
-
-                messageClient.removeListener(responseListener)
-
-                onResult(
-                    false,
-                    -1,
-                    null,
-                    null
-                )
-            }
+        }
     }
 
     fun requestLocationPrivacy(
@@ -347,67 +392,33 @@ object WearConnectionManager {
         nodeId: String,
         onResult: (WearableLocationResult) -> Unit
     ) {
-        val messageClient = Wearable.getMessageClient(context)
+        val locationEnabled =
+            PrivacyPreferences.isChildLocationEnabled(context)
 
-        lateinit var responseListener: MessageClient.OnMessageReceivedListener
+        val payload = JSONObject().apply {
+            put("includeLocation", locationEnabled)
+            put("locationPrivacyEnabled", locationEnabled)
+        }.toString().toByteArray(Charsets.UTF_8)
 
-        responseListener =
-            MessageClient.OnMessageReceivedListener { messageEvent: MessageEvent ->
-
-                if (
-                    (messageEvent.path == LOCATION_RESPONSE_PATH || messageEvent.path == CONNECTED_PATH) &&
-                    messageEvent.sourceNodeId == nodeId
-                ) {
-                    val rawPayload = messageEvent.data.toString(Charsets.UTF_8)
-                    val result = parseLocationResponse(rawPayload)
-
-
-                    messageClient.removeListener(responseListener)
-
-                    onResult(
-                        if (PrivacyPreferences.isChildLocationEnabled(context)) {
-                            result
-                        } else {
-                            result.copy(
-                                latitude = null,
-                                longitude = null,
-                                timestamp = 0L
-                            )
-                        }
+        requestResponse(
+            context = context,
+            nodeId = nodeId,
+            requestPath = LOCATION_PATH,
+            responsePath = LOCATION_RESPONSE_PATH,
+            payload = payload
+        ) { result ->
+            onResult(
+                if (PrivacyPreferences.isChildLocationEnabled(context)) {
+                    result
+                } else {
+                    result.copy(
+                        latitude = null,
+                        longitude = null,
+                        timestamp = 0L
                     )
                 }
-            }
-
-        messageClient.addListener(responseListener)
-
-        messageClient
-            .sendMessage(
-                nodeId,
-                LOCATION_PATH,
-                JSONObject().apply {
-                    val locationEnabled =
-                        PrivacyPreferences.isChildLocationEnabled(context)
-
-                    put("includeLocation", locationEnabled)
-                    put("locationPrivacyEnabled", locationEnabled)
-                }.toString().toByteArray(Charsets.UTF_8)
             )
-            .addOnFailureListener { exception ->
-                safeLogE(
-                    TAG,
-                    "Failed to send location request to Wear device $nodeId",
-                    exception
-                )
-
-                messageClient.removeListener(responseListener)
-
-                onResult(
-                    WearableLocationResult(
-                        connected = false,
-                        batteryLevel = -1
-                    )
-                )
-            }
+        }
     }
 
     fun playSoundOnWearable(

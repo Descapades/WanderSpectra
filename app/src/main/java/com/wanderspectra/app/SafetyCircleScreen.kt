@@ -19,6 +19,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -50,7 +51,8 @@ fun SafetyCircleContent(
     members: List<SafetyCircleMemberUiModel> = emptyList(),
     onAddMember: () -> Unit = {},
     onViewMember: (SafetyCircleMemberUiModel) -> Unit = {},
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    actionsEnabled: Boolean = true
 ) {
     Column(
         modifier = Modifier
@@ -116,7 +118,8 @@ fun SafetyCircleContent(
                 ) { member ->
                     SafetyCircleMemberCard(
                         member = member,
-                        onViewMember = onViewMember
+                        onViewMember = onViewMember,
+                        actionsEnabled = actionsEnabled
                     )
                 }
             }
@@ -125,15 +128,17 @@ fun SafetyCircleContent(
 
         Button(
             onClick = onAddMember,
+            enabled = actionsEnabled,
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
                 .height(48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
             ),
-            border = BorderStroke(1.dp, SecondaryBlue)
+            border = BorderStroke(1.dp, PrimaryBlue)
         ) {
             Text(
                 text = "Add Member",
@@ -147,7 +152,8 @@ fun SafetyCircleContent(
 @Composable
 private fun SafetyCircleMemberCard(
     member: SafetyCircleMemberUiModel,
-    onViewMember: (SafetyCircleMemberUiModel) -> Unit
+    onViewMember: (SafetyCircleMemberUiModel) -> Unit,
+    actionsEnabled: Boolean
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -237,13 +243,15 @@ private fun SafetyCircleMemberCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(
-                    onClick = { onViewMember(member) }
+                    onClick = { onViewMember(member) },
+                    enabled = actionsEnabled
                 ) {
                     Text(
                         text = "View Details >",
                         fontFamily = Salsa,
                         fontSize = 16.sp,
-                        color = PrimaryBlue
+                        color = if (actionsEnabled) PrimaryBlue
+                        else PrimaryBlue.copy(alpha = 0.38f)
                     )
                 }
             }

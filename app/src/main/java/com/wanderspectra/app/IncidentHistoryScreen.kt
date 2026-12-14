@@ -60,8 +60,10 @@ fun IncidentHistoryScreen(
                 onFailure = { exception ->
                     if (acceptingResults) {
                         loadState = IncidentHistoryLoadState.Failure(
-                            exception.localizedMessage
-                                ?: "Unable to retrieve incident history."
+                            caregiverDataError(
+                                exception,
+                                "Unable to retrieve incident history. Please try again."
+                            )
                         )
                     }
                 }

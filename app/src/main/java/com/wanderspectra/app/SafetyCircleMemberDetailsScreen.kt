@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -274,14 +275,15 @@ fun SafetyCircleMemberDetailsScreen(
         Button(
             onClick = onEdit,
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
                 .height(48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
             ),
-            border = BorderStroke(1.dp, SecondaryBlue)
+            border = BorderStroke(1.dp, PrimaryBlue)
         ) {
             Text(
                 text = "Edit Member",
@@ -296,7 +298,8 @@ fun SafetyCircleMemberDetailsScreen(
         Button(
             onClick = onRemove,
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.85f)
+                .align(Alignment.CenterHorizontally)
                 .height(48.dp),
             shape = RoundedCornerShape(9.dp),
             colors = ButtonDefaults.buttonColors(

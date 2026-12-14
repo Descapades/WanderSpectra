@@ -365,7 +365,8 @@ fun IncidentReportScreen(
                     showNotesScreen = true
                 },
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth(0.85f)
+                    .align(Alignment.CenterHorizontally)
                     .height(48.dp),
                 shape = RoundedCornerShape(9.dp),
                 colors = ButtonDefaults.buttonColors(

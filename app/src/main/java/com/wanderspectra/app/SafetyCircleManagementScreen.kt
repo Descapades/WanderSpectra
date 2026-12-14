@@ -35,7 +35,7 @@ fun SafetyCircleManagementScreen(
 ) {
     key(caregiverId, childId) {
         var members by remember { mutableStateOf<List<SafetyCircleMember>>(emptyList()) }
-        var loading by remember { mutableStateOf(false) }
+        var loading by remember { mutableStateOf(true) }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<String?>(null) }
         var removal by remember { mutableStateOf<SafetyCircleMember?>(null) }
@@ -53,7 +53,10 @@ fun SafetyCircleManagementScreen(
                 when {
                     busy -> Unit
                     removal != null -> removal = null
-                    formMember != null -> formMember = null
+                    formMember != null -> {
+                        error = null
+                        formMember = null
+                    }
                     viewingMember != null -> viewingMember = null
                 }
             }
@@ -61,7 +64,7 @@ fun SafetyCircleManagementScreen(
 
         DisposableEffect(Unit) { onDispose { disposed = true } }
         fun load() {
-            if (!available) return
+            if (!available || busy || disposed) return
             loading = true
             error = null
             repository.getMembersForCaregiver(
@@ -100,8 +103,10 @@ fun SafetyCircleManagementScreen(
                                     onError = { exception ->
                                         if (!disposed && !failed) {
                                             failed = true
-                                            error = exception.localizedMessage
-                                                ?: "Unable to load child assignments."
+                                            error = caregiverDataError(
+                                                exception,
+                                                "Unable to load child assignments. Please try again."
+                                            )
                                             loading = false
                                         }
                                     }
@@ -113,7 +118,11 @@ fun SafetyCircleManagementScreen(
 
                 onError = {
                     if (!disposed) {
-                        error = it.localizedMessage ?: "Unable to load members."; loading = false
+                        error = caregiverDataError(
+                            it,
+                            "Unable to load Safety Circle members. Please try again."
+                        )
+                        loading = false
                     }
                 })
         }
@@ -160,6 +169,7 @@ fun SafetyCircleManagementScreen(
                             isSaving = busy,
                             onBack = {
                                 if (!busy) {
+                                    error = null
                                     formMember = null
                                 }
                             },
@@ -181,14 +191,18 @@ fun SafetyCircleManagementScreen(
                                         member = memberToSave,
                                         selectedChildIds = selectedChildIds,
                                         onSuccess = {
-                                            busy = false
-                                            formMember = null
-                                            load()
+                                            if (!disposed) {
+                                                busy = false
+                                                formMember = null
+                                                load()
+                                            }
                                         },
                                         onError = { exception ->
-                                            busy = false
-                                            error = exception.message
-                                                ?: "Failed to save Safety Circle member."
+                                            if (!disposed) {
+                                                busy = false
+                                                error = exception.message
+                                                    ?: "Failed to save Safety Circle member."
+                                            }
                                         }
                                     )
 
@@ -197,6 +211,7 @@ fun SafetyCircleManagementScreen(
                         )
                     } else {
                         SafetyCircleContent(
+                            actionsEnabled = !busy && !loading,
                             members = members.map { member ->
                                 SafetyCircleMemberUiModel(
                                     memberId = member.memberId,

@@ -149,6 +149,8 @@ fun ChildLocationMap(
 
     // Request fresh locations from connected wearables.
     LaunchedEffect(children) {
+        val pendingRequests = mutableSetOf<String>()
+
         while (true) {
             children.forEach { child ->
                 wearableRepository.getWearable(
@@ -156,11 +158,14 @@ fun ChildLocationMap(
                     onSuccess = { wearable ->
                         val deviceId = wearable?.deviceId
 
-                        if (!deviceId.isNullOrBlank()) {
+                        if (!deviceId.isNullOrBlank() &&
+                            pendingRequests.add(child.childId)
+                        ) {
                             WearConnectionManager.requestWearableLocation(
                                 context = context,
                                 nodeId = deviceId
                             ) { result ->
+                                pendingRequests.remove(child.childId)
 
                                 if (!result.connected) {
                                     wearableRepository.updateWearableConnection(
@@ -309,7 +314,7 @@ fun ChildLocationMap(
                 )
             }
 
-            delay(30_000L)
+            delay(10_000L)
         }
     }
 

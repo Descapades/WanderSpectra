@@ -43,6 +43,12 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val WearableRed = Color(0xFFC34A5B)
 private val WearableButtonBlue = Color(0xFFA9C8D9)
@@ -332,10 +338,58 @@ fun ConnectWearableScreen(
         mutableStateOf<Node?>(null)
     }
 
-    LaunchedEffect(Unit) {
+    var searching by remember { mutableStateOf(true) }
+    var searchVersion by remember { mutableStateOf(0) }
+    var connecting by remember { mutableStateOf(false) }
+    var connectionError by remember { mutableStateOf<String?>(null) }
+
+    val screenActive = remember {
+        java.util.concurrent.atomic.AtomicBoolean(true)
+    }
+
+    DisposableEffect(Unit) {
+        screenActive.set(true)
+
+        onDispose {
+            screenActive.set(false)
+        }
+    }
+
+    DisposableEffect(searchVersion) {
+        val handler = Handler(Looper.getMainLooper())
+        val completed = AtomicBoolean(false)
+
+        searching = true
+        availableDevices = emptyList()
+        selectedDevice = null
+        connectionError = null
+
+        val timeout = Runnable {
+            if (completed.compareAndSet(false, true)) {
+                searching = false
+                connectionError = "Device search timed out. Please try again."
+            }
+        }
+
+        handler.postDelayed(timeout, 10_000L)
+
         WearConnectionManager.getAvailableWearables(context) { nodes ->
-            availableDevices = nodes
-            selectedDevice = nodes.firstOrNull()
+            handler.post {
+                if (
+                    screenActive.get() &&
+                    completed.compareAndSet(false, true)
+                ) {
+                    handler.removeCallbacks(timeout)
+                    availableDevices = nodes
+                    selectedDevice = nodes.firstOrNull()
+                    searching = false
+                }
+            }
+        }
+
+        onDispose {
+            completed.set(true)
+            handler.removeCallbacks(timeout)
         }
     }
 
@@ -407,12 +461,35 @@ fun ConnectWearableScreen(
                 fontSize = 16.sp
             )
 
-            if (availableDevices.isEmpty()) {
+            if (searching) {
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = PrimaryBlue,
+                        strokeWidth = 2.dp
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Text(
+                        text = "Searching for Wear OS devices...",
+                        color = PrimaryBlue,
+                        fontFamily = Salsa,
+                        fontSize = 16.sp
+                    )
+                }
+
+            } else if (availableDevices.isEmpty()) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Searching for Wear OS devices...",
+                    text = connectionError ?: "No Wear OS devices found.",
                     color = PrimaryBlue,
                     fontFamily = Salsa,
                     fontSize = 16.sp
@@ -425,7 +502,7 @@ fun ConnectWearableScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .clickable(enabled = !connecting && !searching) {
                                 selectedDevice = node
                             },
                         verticalAlignment = Alignment.Top
@@ -433,6 +510,7 @@ fun ConnectWearableScreen(
 
                         RadioButton(
                             selected = selectedDevice?.id == node.id,
+                            enabled = !connecting && !searching,
                             onClick = {
                                 selectedDevice = node
                             },
@@ -464,24 +542,64 @@ fun ConnectWearableScreen(
 
             Spacer(modifier = Modifier.height(48.dp))
 
+            Spacer(modifier = Modifier.height(24.dp))
+
             Button(
-                enabled = selectedDevice != null,
+                onClick = { searchVersion++ },
+                enabled = !searching && !connecting,
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .align(Alignment.CenterHorizontally)
+                    .height(48.dp),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = PrimaryBlue
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = WearableButtonBlue,
+                    contentColor = SecondaryBlue
+                )
+            ) {
+                Text(
+                    text = if (searching) "Searching..." else "Search Again",
+                    fontFamily = Salsa,
+                    fontSize = 16.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                enabled = selectedDevice != null && !searching && !connecting,
                 onClick = {
-                    selectedDevice?.let { node ->
-                        WearConnectionManager.sendConnectionRequest(
-                            context = context,
-                            nodeId = node.id,
-                            childName = childName,
-                            childId = childId,
-                        ) { connected, battery, lat, lng ->
-                            if (connected) {
-                                onDeviceConnected(
-                                    node.id,
-                                    node.displayName,
-                                    battery,
-                                    lat,
-                                    lng
-                                )
+                    if (!connecting && !searching) {
+                        selectedDevice?.let { node ->
+                            connecting = true
+                            connectionError = null
+
+                            WearConnectionManager.sendConnectionRequest(
+                                context = context,
+                                nodeId = node.id,
+                                childName = childName,
+                                childId = childId,
+                            ) { connected, battery, lat, lng ->
+                                if (screenActive.get()) {
+                                    connecting = false
+
+                                    if (connected) {
+                                        onDeviceConnected(
+                                            node.id,
+                                            node.displayName,
+                                            battery,
+                                            lat,
+                                            lng
+                                        )
+                                    } else {
+                                        connectionError =
+                                            "Unable to connect to the wearable. Please try again."
+                                    }
+                                }
                             }
                         }
                     }
@@ -666,8 +784,8 @@ fun WearableConnectedScreen(
             Button(
                 onClick = onDisconnectDevice,
                 modifier = Modifier
+                    .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
-                    .width(170.dp)
                     .height(48.dp),
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(
@@ -686,7 +804,7 @@ fun WearableConnectedScreen(
                 Text(
                     text = "Disconnect Device",
                     fontFamily = Salsa,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     color = Color(0xFFA72A3C)
                 )
             }

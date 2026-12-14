@@ -394,7 +394,7 @@ fun EditChildProfile(
                     containerColor = ButtonBlue,
                     contentColor = SecondaryBlue
                 ),
-                border = BorderStroke(1.dp, SecondaryBlue),
+                border = BorderStroke(1.dp, PrimaryBlue),
             ) {
                 Text(
                     text = "Save",
