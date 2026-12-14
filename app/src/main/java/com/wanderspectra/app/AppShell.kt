@@ -744,6 +744,7 @@ fun AppShell(
                                                 SafetyCircleNotificationManager.notifySafetyCircle(
                                                     context = context,
                                                     caregiverId = caregiverUid,
+                                                    incidentId = incidentId,
                                                     childId = emergencyChildId,
                                                     message = message,
                                                     onComplete = { result ->

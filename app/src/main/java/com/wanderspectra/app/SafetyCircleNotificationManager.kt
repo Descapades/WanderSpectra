@@ -1,6 +1,9 @@
 package com.wanderspectra.app
 
 import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 
 object SafetyCircleNotificationManager {
 
@@ -15,6 +18,7 @@ object SafetyCircleNotificationManager {
     fun notifySafetyCircle(
         context: Context,
         caregiverId: String,
+        incidentId: String,
         childId: String,
         message: String,
         onComplete: (NotificationResult) -> Unit,
@@ -25,8 +29,13 @@ object SafetyCircleNotificationManager {
             return
         }
 
-        if (caregiverId.isBlank() || childId.isBlank()) {
-            onError("Caregiver or child information is missing.")
+        if (caregiverId.isBlank() || childId.isBlank() || incidentId.isBlank()) {
+            onError("Caregiver, child, or incident information is missing.")
+            return
+        }
+
+        if (FirebaseAuth.getInstance().currentUser?.uid != caregiverId) {
+            onError("Unable to verify the authenticated caregiver.")
             return
         }
 
@@ -39,6 +48,21 @@ object SafetyCircleNotificationManager {
             onError("SMS permission is required to notify your Safety Circle.")
             return
         }
+
+        FirebaseFirestore.getInstance()
+            .collection("incidents")
+            .document(incidentId)
+            .get(Source.SERVER)
+            .addOnSuccessListener { incident ->
+
+                if (!incident.exists() ||
+                    incident.getString("caregiverId") != caregiverId ||
+                    incident.getString("childId") != childId ||
+                    incident.getString("status") != "open"
+                ) {
+                    onError("Unable to verify an active incident. No SMS was sent.")
+                    return@addOnSuccessListener
+                }
 
         val repository = SafetyCircleRepository()
 
@@ -124,6 +148,10 @@ object SafetyCircleNotificationManager {
                 )
             }
         )
+            }
+            .addOnFailureListener {
+                onError("Unable to verify the incident with the server. No SMS was sent.")
+            }
     }
 
     fun notifyFoundSafe(
@@ -199,6 +227,18 @@ object SafetyCircleNotificationManager {
         initialErrors: List<String>,
         onComplete: (NotificationResult) -> Unit
     ) {
+        if (!PrivacyPreferences.isSafetyCircleEnabled(context)) {
+            onComplete(
+                NotificationResult(
+                    sentCount = 0,
+                    failedCount = 0,
+                    skippedCount = skippedCount + members.size,
+                    errors = initialErrors + "Safety Circle sharing is disabled."
+                )
+            )
+            return
+        }
+
         if (members.isEmpty()) {
             onComplete(
                 NotificationResult(
