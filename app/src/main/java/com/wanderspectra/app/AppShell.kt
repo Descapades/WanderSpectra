@@ -429,6 +429,12 @@ fun AppShell(
                                 if (selectedIncidentReport != null) {
                                     IncidentReportScreen(
                                         report = selectedIncidentReport!!,
+                                        onNotesSaved = { notes, trigger ->
+                                            selectedIncidentReport = selectedIncidentReport?.copy(
+                                                notes = notes,
+                                                possibleTrigger = trigger
+                                            )
+                                        },
                                         onBackHandlerChanged = { handler ->
                                             incidentReportBackHandler = handler
                                         },

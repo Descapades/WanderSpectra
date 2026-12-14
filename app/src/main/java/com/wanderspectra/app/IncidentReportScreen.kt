@@ -68,7 +68,8 @@ fun IncidentReportScreen(
     report: IncidentRecord,
     modifier: Modifier = Modifier,
     onBackHandlerChanged: ((() -> Unit)?) -> Unit = {},
-    onBackAvailabilityChanged: (Boolean) -> Unit = {}
+    onBackAvailabilityChanged: (Boolean) -> Unit = {},
+    onNotesSaved: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     var incidentNotes by remember(report.incidentId) { mutableStateOf(report.notes) }
@@ -173,6 +174,8 @@ fun IncidentReportScreen(
                     onSuccess = {
                         incidentNotes = updatedNotes
                         incidentPossibleTrigger = updatedTrigger
+                        notesDraft = updatedNotes
+                        onNotesSaved(updatedNotes, updatedTrigger)
                         showNotesScreen = false
                     },
                     onFailure = { exception ->
@@ -389,34 +392,6 @@ fun IncidentReportScreen(
                     fontSize = 20.sp
                 )
             }
-        }
-        if (showNotesScreen) {
-            IncidentNotesScreen(
-                initialNotes = notesDraft,
-                initialPossibleTrigger = incidentPossibleTrigger,
-                onSave = { updatedNotes, updatedTrigger ->
-                    IncidentRepository().updateIncidentNotes(
-                        incidentId = report.incidentId,
-                        notes = updatedNotes,
-                        possibleTrigger = updatedTrigger,
-                        onSuccess = {
-                            incidentNotes = updatedNotes
-                            incidentPossibleTrigger = updatedTrigger
-                            showNotesScreen = false
-                        },
-                        onFailure = { exception ->
-                            android.widget.Toast.makeText(
-                                context,
-                                "Failed to save notes: ${exception.message}",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    )
-                },
-                onCancel = {
-                    showNotesScreen = false
-                }
-            )
         }
     }
 }
