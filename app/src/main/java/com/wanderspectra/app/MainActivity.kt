@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                             showHome = false
                         }
                     )
+                    ChildPictureReminderPopup()
                 } else if (showAddAnotherChild) {
 
                     AddAnotherChild(
