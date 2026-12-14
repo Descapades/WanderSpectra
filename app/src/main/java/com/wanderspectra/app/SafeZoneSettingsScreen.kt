@@ -374,6 +374,11 @@ fun SafeZoneSettingsContent(
             onClick = {
                 if (isSaving) return@Button
 
+                if (!alwaysOn && selectedDays.isEmpty()) {
+                    status = "Select at least one day for a custom schedule."
+                    return@Button
+                }
+
                 if (name.isBlank()) {
                     status = "Name cannot be empty"
                     return@Button

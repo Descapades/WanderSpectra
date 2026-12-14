@@ -254,7 +254,8 @@ fun SafeZoneScreen(
                                             ) {
                                                 Switch(
                                                     checked = isEnabled,
-                                                    enabled = !updatingMonitoring,
+                                                    enabled = !updatingMonitoring &&
+                                                            (isEnabled || zone.scheduleAlwaysOn || zone.scheduleDays.isNotEmpty()),
                                                     onCheckedChange = { enabled ->
                                                         updatingMonitoring = true
 
@@ -322,6 +323,15 @@ fun SafeZoneScreen(
                                                     ),
                                                     modifier = Modifier.height(40.dp)
                                                 )
+
+                                                if (!zone.scheduleAlwaysOn && zone.scheduleDays.isEmpty()) {
+                                                    Text(
+                                                        text = "Set schedule days first",
+                                                        color = ZoneRed,
+                                                        fontFamily = Salsa,
+                                                        fontSize = 12.sp
+                                                    )
+                                                }
 
                                                 Spacer(Modifier.width(8.dp))
 
