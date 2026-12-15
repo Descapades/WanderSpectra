@@ -463,7 +463,6 @@ fun SafeZoneSettingsContent(
 
                         if (success) {
                             val zoneToSend = savedZone ?: zone
-
                             onSaveSuccess()
 
                             WearConnectionManager.getAvailableWearables(context) { nodes ->
@@ -472,7 +471,6 @@ fun SafeZoneSettingsContent(
                                     status = "Safe Zone saved. Watch not connected."
                                 } else {
                                     val node = nodes.first()
-
                                     WearConnectionManager.sendSafeZoneToWearable(
                                         context = context,
                                         nodeId = node.id,
