@@ -43,6 +43,9 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import com.wanderspectra.app.ui.theme.ButtonBlue
 
 @Composable
 fun AlertNotificationsContent() {
@@ -399,6 +402,15 @@ fun AlertNotificationsContent() {
                             enabled = !communityAlertRequestInProgress,
 
                             onCheckedChange = { enabled ->
+                                if (enabled &&
+                                    !CaregiverNotificationManager.hasNotificationPermission(context)
+                                ) {
+                                    communityAlertStatus =
+                                        "Allow notifications in Manage Notification Settings, then turn Community Alerts on again."
+
+                                    return@Switch
+                                }
+
                                 communityAlertRequestInProgress = true
                                 communityAlertStatus = ""
 
@@ -409,7 +421,7 @@ fun AlertNotificationsContent() {
                                         onSuccess = {
                                             communityAlertsEnabled = true
                                             communityAlertRequestInProgress = false
-                                            communityAlertStatus = "Community Alerts enabled."
+                                            communityAlertStatus = ""
                                         },
                                         onFailure = { error ->
                                             CommunityAlertPreferences.setOptedIn(context, false)
@@ -424,7 +436,7 @@ fun AlertNotificationsContent() {
                                             CommunityAlertPreferences.setOptedIn(context, false)
                                             communityAlertsEnabled = false
                                             communityAlertRequestInProgress = false
-                                            communityAlertStatus = "Community Alerts disabled."
+                                            communityAlertStatus = ""
                                         },
                                         onFailure = { error ->
                                             communityAlertRequestInProgress = false
@@ -454,9 +466,49 @@ fun AlertNotificationsContent() {
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    if (communityAlertStatus.isNotBlank()) {
+                        Text(
+                            text = communityAlertStatus,
+                            color = PrimaryBlue,
+                            fontFamily = Salsa,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }
+        Button(
+            onClick = {
+                CaregiverNotificationManager.openNotificationSettings(context)
+            },
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .height(48.dp)
+                .border(
+                    1.dp,
+                    SecondaryBlue,
+                    RoundedCornerShape(9.dp)
+                ),
+            shape = RoundedCornerShape(9.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ButtonBlue
+            )
+        ) {
+            Text(
+                text = "Manage Notification Settings",
+                color = SecondaryBlue,
+                fontFamily = Salsa,
+                fontSize = 16.sp
+            )
+        }
     }
-}
+

@@ -82,7 +82,10 @@ fun CaregiverSightingNotifications(caregiverId: String, childId: String) {
                                                 val reportId = report.getString("reportId") ?: return@forEach
                                                 val seenKey = "$alertId/$reportId"
                                                 if (!seen.getBoolean(seenKey, false)) {
-                                                    showSightingNotification(context, alertId, reportId)
+                                                    if (CaregiverNotificationPreferences.isCommunitySightingsEnabled(context)) {
+                                                        showSightingNotification(context, alertId, reportId)
+                                                    }
+
                                                     seen.edit().putBoolean(seenKey, true).apply()
                                                 }
                                             }

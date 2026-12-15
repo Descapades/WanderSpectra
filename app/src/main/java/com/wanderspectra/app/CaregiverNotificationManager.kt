@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.google.firebase.auth.FirebaseAuth
 
 object CaregiverNotificationManager {
 
@@ -113,7 +114,14 @@ object CaregiverNotificationManager {
 object CaregiverNotificationPreferences {
 
     private const val PREFS_NAME = "caregiver_notification_preferences"
+    private fun getPreferences(context: Context): android.content.SharedPreferences {
+        val caregiverId = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
 
+        return context.getSharedPreferences(
+            "${PREFS_NAME}_$caregiverId",
+            Context.MODE_PRIVATE
+        )
+    }
     private const val KEY_SAFE_ZONE_EXIT = "safe_zone_exit_enabled"
     private const val KEY_WEARABLE_DISCONNECTED = "wearable_disconnected_enabled"
     private const val KEY_LOW_BATTERY = "low_battery_alert_enabled"
@@ -124,17 +132,15 @@ object CaregiverNotificationPreferences {
     private const val KEY_VIBRATION = "vibration_enabled"
 
     private fun getPreference(context: Context, key: String): Boolean {
-        return context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).getBoolean(key, true)
+        return getPreferences(context).getBoolean(key, true)
     }
 
-    private fun setPreference(context: Context, key: String, enabled: Boolean) {
-        context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).edit()
+    private fun setPreference(
+        context: Context,
+        key: String,
+        enabled: Boolean
+    ) {
+        getPreferences(context).edit()
             .putBoolean(key, enabled)
             .apply()
     }
@@ -186,10 +192,8 @@ object CaregiverNotificationPreferences {
         context: Context,
         childId: String
     ): Boolean {
-        return context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).getBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, false)
+        return getPreferences(context)
+            .getBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, false)
     }
 
     fun setLowBatteryNotificationSent(
@@ -197,10 +201,7 @@ object CaregiverNotificationPreferences {
         childId: String,
         sent: Boolean
     ) {
-        context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).edit()
+        getPreferences(context).edit()
             .putBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, sent)
             .apply()
     }
