@@ -187,9 +187,6 @@ fun IncidentReportScreen(
                     }
                 )
             },
-            onCancel = {
-                showNotesScreen = false
-            }
         )
         return
     }
