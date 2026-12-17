@@ -27,7 +27,10 @@ class WearGeofenceMonitoringService : Service() {
         private const val CHANNEL_ID = "geofence_monitoring"
         private const val NOTIFICATION_ID = 1001
 
-        private const val CHECK_INTERVAL_MS = 30_000L
+        private const val DEFAULT_CHECK_INTERVAL_MS = 30_000L
+        private const val SAFE_ZONE_CHECK_INTERVAL_MS = 10_000L
+        private const val ELOPEMENT_CHECK_INTERVAL_MS = 5_000L
+
         private const val STATUS_PATH = "/wanderspectra/status"
         private const val SAFEZONE_EXIT_PATH = "/wanderspectra/safezone/exit"
         private const val SAFEZONE_REENTRY_PATH = "/wanderspectra/safezone/reentry"
@@ -43,6 +46,17 @@ class WearGeofenceMonitoringService : Service() {
     private var lastRouteLocation: Location? = null
     private var routeDistanceMeters = 0.0
     private val routePoints = mutableListOf<Location>()
+    private fun getCheckInterval(): Long {
+        return when {
+            WearSafetyStateRepository.isElopementDetected.value ->
+                ELOPEMENT_CHECK_INTERVAL_MS
+
+            WearSafetyStateRepository.activeSafeZone.value?.monitoringEnabled == true ->
+                SAFE_ZONE_CHECK_INTERVAL_MS
+
+            else -> DEFAULT_CHECK_INTERVAL_MS
+        }
+    }
 
     private val monitoringRunnable = object : Runnable {
         override fun run() {
@@ -189,7 +203,7 @@ class WearGeofenceMonitoringService : Service() {
                 }
             }
 
-            handler.postDelayed(this, CHECK_INTERVAL_MS)
+            handler.postDelayed(this, getCheckInterval())
         }
     }
 
