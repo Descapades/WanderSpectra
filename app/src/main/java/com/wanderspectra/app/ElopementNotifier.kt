@@ -12,72 +12,55 @@ import androidx.core.content.ContextCompat
 
 object ElopementNotifier {
     private const val CHANNEL_ID = "elopement"
+    private const val NOTIFICATION_ID = 1001
 
-    fun show(context: Context, childName: String = "Jimothy") {
-        if (Build.VERSION.SDK_INT >= 33) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
+    private fun hasNotificationPermission(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Elopement alerts",
-                NotificationManager.IMPORTANCE_HIGH
+                CHANNEL_ID, "Elopement alerts", NotificationManager.IMPORTANCE_HIGH
             )
+
             manager.createNotificationChannel(channel)
         }
+    }
+
+    fun show(context: Context, childName: String) {
+        if (!hasNotificationPermission(context)) return
+
+        createNotificationChannel(context)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("Child is missing")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Child is missing")
             .setContentText("$childName entered Elopement Mode")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
+            .setPriority(NotificationCompat.PRIORITY_HIGH).build()
 
-        NotificationManagerCompat.from(context).notify(1001, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
+
     fun showFoundSafe(context: Context, childName: String) {
         val manager = NotificationManagerCompat.from(context)
 
-        manager.cancel(1001)
+        manager.cancel(NOTIFICATION_ID)
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
+        if (!hasNotificationPermission(context)) return
 
-            if (!granted) return
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager =
-                context.getSystemService(Context.NOTIFICATION_SERVICE)
-                        as NotificationManager
-
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Elopement alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            )
-
-            notificationManager.createNotificationChannel(channel)
-        }
+        createNotificationChannel(context)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Child Found Safe")
+            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Child Found Safe")
             .setContentText("$childName has been found safe.")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setOngoing(false)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setOngoing(false)
             .build()
 
-        manager.notify(1001, notification)
+        manager.notify(NOTIFICATION_ID, notification)
     }
 }

@@ -49,6 +49,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.runtime.collectAsState
 
 private val HomeBlue = Color(0xFF4681B2)
 private val HomeRed = Color(0xFFC34A5B)
@@ -64,7 +65,7 @@ private val ChildMarkerColors = listOf(
     Color(0xFFDB803B)
 )
 
-fun formatLastUpdatedTime(timestamp: Long): String {
+private fun formatLastUpdatedTime(timestamp: Long): String {
     if (timestamp <= 0L) return "Unknown"
     val now = System.currentTimeMillis()
     val diffMs = now - timestamp
@@ -142,326 +143,327 @@ private fun HomeStatusCard(
     onChildMissing: (ChildProfile) -> Unit,
     onChildSelected: () -> Unit
 ) {
-        val childMonitoringRepository = remember { ChildSafeZoneMonitoringRepository() }
-        var childSafeZoneMonitoring by remember(child.childId) { mutableStateOf<ChildSafeZoneMonitoring?>(null) }
-        val childName = child.preferredName.ifBlank { child.fullName }
-        val context = LocalContext.current
-        val wearableRepository = remember { WearableRepository(context.applicationContext) }
-        var wearableDeviceId by remember(child.childId) { mutableStateOf<String?>(null) }
-        var watchConnected by remember { mutableStateOf<Boolean?>(null) }
-        var previousWatchConnected by remember(child.childId) { mutableStateOf<Boolean?>(null) }
-        var batteryLevel by remember { mutableStateOf<Int?>(null) }
-        var locationText by remember(child.childId) { mutableStateOf("Location unavailable") }
-        var lastUpdatedText by remember(child.childId) { mutableStateOf("Unknown") }
-        var wearableLocation by remember(child.childId) { mutableStateOf<LatLng?>(null) }
-        var isSoundPlaying by remember(child.childId) { mutableStateOf(false) }
+    val childMonitoringRepository = remember { ChildSafeZoneMonitoringRepository() }
+    var childSafeZoneMonitoring by remember(child.childId) {
+        mutableStateOf<ChildSafeZoneMonitoring?>(
+            null
+        )
+    }
+    val childName = child.preferredName.ifBlank { child.fullName }
+    val context = LocalContext.current
+    val wearableRepository = remember { WearableRepository(context.applicationContext) }
+    var wearableDeviceId by remember(child.childId) { mutableStateOf<String?>(null) }
+    var watchConnected by remember { mutableStateOf<Boolean?>(null) }
+    var previousWatchConnected by remember(child.childId) { mutableStateOf<Boolean?>(null) }
+    var batteryLevel by remember { mutableStateOf<Int?>(null) }
+    var locationText by remember(child.childId) { mutableStateOf("Location unavailable") }
+    var lastUpdatedText by remember(child.childId) { mutableStateOf("Unknown") }
+    var wearableLocation by remember(child.childId) { mutableStateOf<LatLng?>(null) }
+    val alarmStates by WearConnectionManager.alarmStates.collectAsState()
+    val isSoundPlaying = alarmStates[wearableDeviceId] == true
 
-        LaunchedEffect(child.childId) {
-            childSafeZoneMonitoring = null
+    LaunchedEffect(child.childId) {
+        childSafeZoneMonitoring = null
 
-            while (true) {
-                childMonitoringRepository.get(child.childId) { settings ->
-                    childSafeZoneMonitoring = settings
-                }
-
-                delay(5_000L)
+        while (true) {
+            childMonitoringRepository.get(child.childId) { settings ->
+                childSafeZoneMonitoring = settings
             }
+
+            delay(5_000L)
+        }
+    }
+
+    LaunchedEffect(wearableLocation) {
+        val location = wearableLocation
+
+        if (location == null) {
+            locationText = "Location unavailable"
+            return@LaunchedEffect
         }
 
-        LaunchedEffect(wearableLocation) {
-            val location = wearableLocation
+        locationText = "Loading address..."
 
-            if (location == null) {
-                locationText = "Location unavailable"
-                return@LaunchedEffect
-            }
+        locationText = try {
+            withContext(Dispatchers.IO) {
+                @Suppress("DEPRECATION")
+                Geocoder(context, Locale.getDefault())
+                    .getFromLocation(
+                        location.latitude,
+                        location.longitude,
+                        1
+                    )
+                    ?.firstOrNull()
+                    ?.getAddressLine(0)
+            } ?: "Address unavailable"
+        } catch (_: Exception) {
+            "Address unavailable"
+        }
+    }
 
-            locationText = "Loading address..."
+    LaunchedEffect(child.childId) {
+        watchConnected = null
+        batteryLevel = null
 
-            locationText = try {
-                withContext(Dispatchers.IO) {
-                    @Suppress("DEPRECATION")
-                    Geocoder(context, Locale.getDefault())
-                        .getFromLocation(
-                            location.latitude,
-                            location.longitude,
-                            1
+        while (true) {
+            wearableRepository.getWearable(
+                childId = child.childId,
+                onSuccess = { wearable ->
+                    wearableDeviceId = wearable?.deviceId
+                    val currentConnection = wearable?.connected
+
+                    if (
+                        previousWatchConnected == true &&
+                        currentConnection == false &&
+                        CaregiverNotificationPreferences.isWearableDisconnectedEnabled(context)
+                    ) {
+                        CaregiverNotificationManager.sendCaregiverNotification(
+                            context = context,
+                            title = "Wearable Disconnected",
+                            message = "$childName's wearable has disconnected."
                         )
-                        ?.firstOrNull()
-                        ?.getAddressLine(0)
-                } ?: "Address unavailable"
-            } catch (e: Exception) {
-                "Address unavailable"
-            }
-        }
-
-        LaunchedEffect(child.childId) {
-            watchConnected = null
-            batteryLevel = null
-
-            while (true) {
-                wearableRepository.getWearable(
-                    childId = child.childId,
-                    onSuccess = { wearable ->
-                        wearableDeviceId = wearable?.deviceId
-                        val currentConnection = wearable?.connected
-
-                        if (
-                            previousWatchConnected == true &&
-                            currentConnection == false &&
-                            CaregiverNotificationPreferences.isWearableDisconnectedEnabled(context)
-                        ) {
-                            CaregiverNotificationManager.sendCaregiverNotification(
-                                context = context,
-                                title = "Wearable Disconnected",
-                                message = "$childName's wearable has disconnected."
-                            )
-                        }
-
-                        previousWatchConnected = currentConnection
-                        watchConnected = currentConnection
-                        batteryLevel = wearable?.batteryLevel?.takeIf { it >= 0 }
-
-                        wearableLocation = if (
-                            wearable?.latitude != null &&
-                            wearable.longitude != null
-                        ) {
-                            LatLng(wearable.latitude, wearable.longitude)
-                        } else {
-                            null
-                        }
-
-                        val timestamp = wearable?.locationTimestamp
-                            ?.takeIf { it > 0L }
-                            ?: wearable?.lastSync
-                            ?: 0L
-
-                        lastUpdatedText = formatLastUpdatedTime(timestamp)
-                    },
-                    onFailure = {
-                        wearableDeviceId = null
-                        watchConnected = null
-                        batteryLevel = null
                     }
-                )
 
-                delay(5_000L)
-            }
+                    previousWatchConnected = currentConnection
+                    watchConnected = currentConnection
+                    batteryLevel = wearable?.batteryLevel?.takeIf { it >= 0 }
+
+                    wearableLocation = if (
+                        wearable?.latitude != null &&
+                        wearable.longitude != null
+                    ) {
+                        LatLng(wearable.latitude, wearable.longitude)
+                    } else {
+                        null
+                    }
+
+                    val timestamp = wearable?.locationTimestamp
+                        ?.takeIf { it > 0L }
+                        ?: wearable?.lastSync
+                        ?: 0L
+
+                    lastUpdatedText = formatLastUpdatedTime(timestamp)
+                },
+                onFailure = {
+                    wearableDeviceId = null
+                    watchConnected = null
+                    batteryLevel = null
+                }
+            )
+
+            delay(5_000L)
         }
+    }
 
-        Surface(
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onChildSelected),
+        shape = RoundedCornerShape(15.dp),
+        color = Color(0xFFEDEBE2),
+        border = BorderStroke(1.dp, HomeBlue)
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onChildSelected),
-            shape = RoundedCornerShape(15.dp),
-            color = Color(0xFFEDEBE2),
-            border = BorderStroke(1.dp, HomeBlue)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.Start
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.Start
+
+            Text(
+                text = childName,
+                fontFamily = TanSongbird,
+                fontSize = 20.sp,
+                color = childColor
+            )
+
+            if (isActiveElopement) {
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "ACTIVE ELOPEMENT",
+                    fontFamily = Salsa,
+                    fontSize = 16.sp,
+                    color = HomeRed
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            val isSafeZoneOn =
+                childSafeZoneMonitoring?.monitoringEnabled == true &&
+                        !childSafeZoneMonitoring?.activeSafeZoneId.isNullOrBlank()
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-
-                Text(
-                    text = childName,
-                    fontFamily = TanSongbird,
-                    fontSize = 20.sp,
-                    color = childColor
+                Box(
+                    modifier = Modifier
+                        .size(13.dp)
+                        .background(
+                            color = if (isSafeZoneOn) SafeMint else HomeRed,
+                            shape = RoundedCornerShape(50)
+                        )
                 )
 
-                if (isActiveElopement) {
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "ACTIVE ELOPEMENT",
-                        fontFamily = Salsa,
-                        fontSize = 16.sp,
-                        color = HomeRed
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                val isSafeZoneOn =
-                    childSafeZoneMonitoring?.monitoringEnabled == true &&
-                            !childSafeZoneMonitoring?.activeSafeZoneId.isNullOrBlank()
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(13.dp)
-                            .background(
-                                color = if (isSafeZoneOn) SafeMint else HomeRed,
-                                shape = RoundedCornerShape(50)
-                            )
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Text(
-                        text = if (isSafeZoneOn) {
-                            "SAFE ZONE ON"
-                        } else {
-                            "SAFE ZONE OFF"
-                        },
-                        fontFamily = Salsa,
-                        fontSize = 18.sp,
-                        color = if (isSafeZoneOn) SafeMint else HomeRed
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (watchConnected) {
-                            true -> "Watch Connected"
-                            false -> "Watch Not Connected"
-                            null -> "Watch Status Unavailable"
-                        },
-                        fontFamily = Salsa,
-                        fontSize = 14.sp,
-                        color = HomeBlue,
-                        maxLines = 1
-                    )
-
-                    Text(
-                        text = batteryLevel?.let { "Battery $it%" } ?: "Battery --",
-                        fontFamily = Salsa,
-                        fontSize = 14.sp,
-                        color = HomeBlue,
-                        maxLines = 1
-                    )
-                }
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Text(
-                    text = "Location:",
+                    text = if (isSafeZoneOn) {
+                        "SAFE ZONE ON"
+                    } else {
+                        "SAFE ZONE OFF"
+                    },
                     fontFamily = Salsa,
-                    fontSize = 20.sp,
-                    color = HomeRed
+                    fontSize = 18.sp,
+                    color = if (isSafeZoneOn) SafeMint else HomeRed
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (watchConnected) {
+                        true -> "Watch Connected"
+                        false -> "Watch Not Connected"
+                        null -> "Watch Status Unavailable"
+                    },
+                    fontFamily = Salsa,
+                    fontSize = 14.sp,
+                    color = HomeBlue,
+                    maxLines = 1
                 )
 
                 Text(
-                    text = locationText,
+                    text = batteryLevel?.let { "Battery $it%" } ?: "Battery --",
                     fontFamily = Salsa,
-                    fontSize = 17.sp,
-                    color = HomeBlue
+                    fontSize = 14.sp,
+                    color = HomeBlue,
+                    maxLines = 1
                 )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Location:",
+                fontFamily = Salsa,
+                fontSize = 20.sp,
+                color = HomeRed
+            )
 
-                Text(
-                    text = "Last Updated:",
-                    fontFamily = Salsa,
-                    fontSize = 20.sp,
-                    color = HomeRed
-                )
+            Text(
+                text = locationText,
+                fontFamily = Salsa,
+                fontSize = 17.sp,
+                color = HomeBlue
+            )
 
-                Text(
-                    text = lastUpdatedText,
-                    fontFamily = Salsa,
-                    fontSize = 17.sp,
-                    color = HomeBlue
-                )
+            Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(22.dp))
+            Text(
+                text = "Last Updated:",
+                fontFamily = Salsa,
+                fontSize = 20.sp,
+                color = HomeRed
+            )
 
-                Button(
-                    onClick = {
-                        val deviceId = wearableDeviceId
+            Text(
+                text = lastUpdatedText,
+                fontFamily = Salsa,
+                fontSize = 17.sp,
+                color = HomeBlue
+            )
 
-                        if (deviceId.isNullOrBlank()) {
-                            android.widget.Toast.makeText(
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Button(
+                onClick = {
+                    val deviceId = wearableDeviceId
+
+                    if (deviceId.isNullOrBlank()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "No wearable assigned to $childName",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        if (isSoundPlaying) {
+                            WearConnectionManager.stopSoundOnWearable(
                                 context,
-                                "No wearable assigned to ${child.preferredName.ifBlank { child.fullName }}",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            if (isSoundPlaying) {
-                                WearConnectionManager.stopSoundOnWearable(
-                                    context,
-                                    deviceId
-                                ) { success ->
-                                    if (success) {
-                                        isSoundPlaying = false
-                                    } else {
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            "Unable to stop sound on this child's wearable",
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                deviceId
+                            ) { success ->
+                                if (!success) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Unable to stop sound on this child's wearable",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            } else {
-                                WearConnectionManager.playSoundOnWearable(
-                                    context,
-                                    deviceId
-                                ) { success ->
-                                    if (success) {
-                                        isSoundPlaying = true
-                                    } else {
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            "Unable to play sound on this child's wearable",
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                            }
+                        } else {
+                            WearConnectionManager.playSoundOnWearable(
+                                context,
+                                deviceId
+                            ) { success ->
+                                if (!success) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Unable to play sound on this child's wearable",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .align(Alignment.CenterHorizontally)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = HomeButtonBlue,
-                        contentColor = SecondaryBlue
-                    ),
-                    border = BorderStroke(1.dp, PrimaryBlue)
-                ) {
-                    Text(
-                        text = if (isSoundPlaying) "Stop Sound" else "Play Sound",
-                        fontFamily = Salsa,
-                        fontSize = 20.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                Button(
-                    onClick = { onChildMissing(child) },
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .align(Alignment.CenterHorizontally)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = HomeButtonRed,
-                        contentColor = SecondaryRed
-                    ),
-                    border = BorderStroke(1.dp, SecondaryRed)
-                ) {
-                    Text(
-                        text = "ELOPEMENT MODE",
-                        fontFamily = Salsa,
-                        fontSize = 18.sp,
-                        maxLines = 1
-                    )
-                }
-
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .align(Alignment.CenterHorizontally)
+                    .height(48.dp),
+                shape = RoundedCornerShape(9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HomeButtonBlue,
+                    contentColor = SecondaryBlue
+                ),
+                border = BorderStroke(1.dp, PrimaryBlue)
+            ) {
+                Text(
+                    text = if (isSoundPlaying) "Stop Sound" else "Play Sound",
+                    fontFamily = Salsa,
+                    fontSize = 20.sp
+                )
             }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Button(
+                onClick = { onChildMissing(child) },
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .align(Alignment.CenterHorizontally)
+                    .height(48.dp),
+                shape = RoundedCornerShape(9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = HomeButtonRed,
+                    contentColor = SecondaryRed
+                ),
+                border = BorderStroke(1.dp, SecondaryRed)
+            ) {
+                Text(
+                    text = "ELOPEMENT MODE",
+                    fontFamily = Salsa,
+                    fontSize = 18.sp,
+                    maxLines = 1
+                )
+            }
+
         }
     }
+}
 

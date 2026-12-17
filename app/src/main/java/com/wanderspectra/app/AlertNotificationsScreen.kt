@@ -1,7 +1,5 @@
 package com.wanderspectra.app
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Switch
@@ -37,30 +37,70 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.wanderspectra.app.ui.theme.ButtonBlue
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import com.wanderspectra.app.ui.theme.ButtonBlue
 
 @Composable
 fun AlertNotificationsContent() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var hasPermission by remember { mutableStateOf(CaregiverNotificationManager.hasNotificationPermission(context)) }
-    var communityAlertsEnabled by remember { mutableStateOf(CommunityAlertPreferences.isOptedIn(context)) }
+    var hasPermission by remember {
+        mutableStateOf(
+            CaregiverNotificationManager.hasNotificationPermission(
+                context
+            )
+        )
+    }
+    var communityAlertsEnabled by remember {
+        mutableStateOf(
+            CommunityAlertPreferences.isOptedIn(
+                context
+            )
+        )
+    }
     val participantRepository = remember(context) { CommunityAlertParticipantRepository(context) }
     var communityAlertStatus by remember { mutableStateOf("") }
     var communityAlertRequestInProgress by remember { mutableStateOf(false) }
-    var safeZoneExitEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isSafeZoneExitEnabled(context)) }
-    var wearableDisconnectedEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isWearableDisconnectedEnabled(context)) }
-    var lowBatteryAlertEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isLowBatteryAlertEnabled(context)) }
-    var safetyCircleUpdatesEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isSafetyCircleUpdatesEnabled(context)) }
-    var communitySightingsEnabled by remember { mutableStateOf(CaregiverNotificationPreferences.isCommunitySightingsEnabled(context)) }
+    var safeZoneExitEnabled by remember {
+        mutableStateOf(
+            CaregiverNotificationPreferences.isSafeZoneExitEnabled(
+                context
+            )
+        )
+    }
+    var wearableDisconnectedEnabled by remember {
+        mutableStateOf(
+            CaregiverNotificationPreferences.isWearableDisconnectedEnabled(
+                context
+            )
+        )
+    }
+    var lowBatteryAlertEnabled by remember {
+        mutableStateOf(
+            CaregiverNotificationPreferences.isLowBatteryAlertEnabled(
+                context
+            )
+        )
+    }
+    var safetyCircleUpdatesEnabled by remember {
+        mutableStateOf(
+            CaregiverNotificationPreferences.isSafetyCircleUpdatesEnabled(
+                context
+            )
+        )
+    }
+    var communitySightingsEnabled by remember {
+        mutableStateOf(
+            CaregiverNotificationPreferences.isCommunitySightingsEnabled(
+                context
+            )
+        )
+    }
 
 
     DisposableEffect(lifecycleOwner) {
@@ -75,44 +115,22 @@ fun AlertNotificationsContent() {
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasPermission = CaregiverNotificationManager.hasNotificationPermission(context)
-        if (isGranted) {
-            CaregiverNotificationManager.createNotificationChannel(context)
-            CaregiverNotificationManager.sendCaregiverNotification(
-                context,
-                title = "Caregiver Alerts Enabled",
-                message = "Notifications are active for WanderSpectra caregiver safety updates."
-            )
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 16.dp,
-                bottom = 0.dp
+                start = 16.dp, end = 16.dp, top = 16.dp, bottom = 0.dp
             )
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 16.dp,
-                bottom = 16.dp),
+                start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -135,10 +153,8 @@ fun AlertNotificationsContent() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = 4.dp,
-                        end = 4.dp,
-                        bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                        start = 4.dp, end = 4.dp, bottom = 4.dp
+                    ), verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -165,12 +181,12 @@ fun AlertNotificationsContent() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = safeZoneExitEnabled,
-                            onCheckedChange = { enabled ->
+                            checked = safeZoneExitEnabled, onCheckedChange = { enabled ->
                                 safeZoneExitEnabled = enabled
-                                CaregiverNotificationPreferences.setSafeZoneExitEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
+                                CaregiverNotificationPreferences.setSafeZoneExitEnabled(
+                                    context, enabled
+                                )
+                            }, colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = PrimaryBlue,
                                 checkedBorderColor = PrimaryBlue,
@@ -217,12 +233,12 @@ fun AlertNotificationsContent() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = wearableDisconnectedEnabled,
-                            onCheckedChange = { enabled ->
+                            checked = wearableDisconnectedEnabled, onCheckedChange = { enabled ->
                                 wearableDisconnectedEnabled = enabled
-                                CaregiverNotificationPreferences.setWearableDisconnectedEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
+                                CaregiverNotificationPreferences.setWearableDisconnectedEnabled(
+                                    context, enabled
+                                )
+                            }, colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = PrimaryBlue,
                                 checkedBorderColor = PrimaryBlue,
@@ -260,12 +276,12 @@ fun AlertNotificationsContent() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = lowBatteryAlertEnabled,
-                            onCheckedChange = { enabled ->
+                            checked = lowBatteryAlertEnabled, onCheckedChange = { enabled ->
                                 lowBatteryAlertEnabled = enabled
-                                CaregiverNotificationPreferences.setLowBatteryAlertEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
+                                CaregiverNotificationPreferences.setLowBatteryAlertEnabled(
+                                    context, enabled
+                                )
+                            }, colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = PrimaryBlue,
                                 checkedBorderColor = PrimaryBlue,
@@ -312,12 +328,12 @@ fun AlertNotificationsContent() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = safetyCircleUpdatesEnabled,
-                            onCheckedChange = { enabled ->
+                            checked = safetyCircleUpdatesEnabled, onCheckedChange = { enabled ->
                                 safetyCircleUpdatesEnabled = enabled
-                                CaregiverNotificationPreferences.setSafetyCircleUpdatesEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
+                                CaregiverNotificationPreferences.setSafetyCircleUpdatesEnabled(
+                                    context, enabled
+                                )
+                            }, colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = PrimaryBlue,
                                 checkedBorderColor = PrimaryBlue,
@@ -355,12 +371,12 @@ fun AlertNotificationsContent() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = communitySightingsEnabled,
-                            onCheckedChange = { enabled ->
+                            checked = communitySightingsEnabled, onCheckedChange = { enabled ->
                                 communitySightingsEnabled = enabled
-                                CaregiverNotificationPreferences.setCommunitySightingsEnabled(context, enabled)
-                            },
-                            colors = SwitchDefaults.colors(
+                                CaregiverNotificationPreferences.setCommunitySightingsEnabled(
+                                    context, enabled
+                                )
+                            }, colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = PrimaryBlue,
                                 checkedBorderColor = PrimaryBlue,
@@ -402,8 +418,9 @@ fun AlertNotificationsContent() {
                             enabled = !communityAlertRequestInProgress,
 
                             onCheckedChange = { enabled ->
-                                if (enabled &&
-                                    !CaregiverNotificationManager.hasNotificationPermission(context)
+                                if (enabled && !CaregiverNotificationManager.hasNotificationPermission(
+                                        context
+                                    )
                                 ) {
                                     communityAlertStatus =
                                         "Allow notifications in Manage Notification Settings, then turn Community Alerts on again."
@@ -417,32 +434,26 @@ fun AlertNotificationsContent() {
                                 if (enabled) {
                                     CommunityAlertPreferences.setOptedIn(context, true)
 
-                                    participantRepository.registerParticipant(
-                                        onSuccess = {
-                                            communityAlertsEnabled = true
-                                            communityAlertRequestInProgress = false
-                                            communityAlertStatus = ""
-                                        },
-                                        onFailure = { error ->
-                                            CommunityAlertPreferences.setOptedIn(context, false)
-                                            communityAlertsEnabled = false
-                                            communityAlertRequestInProgress = false
-                                            communityAlertStatus = error
-                                        }
-                                    )
+                                    participantRepository.registerParticipant(onSuccess = {
+                                        communityAlertsEnabled = true
+                                        communityAlertRequestInProgress = false
+                                        communityAlertStatus = ""
+                                    }, onFailure = { error ->
+                                        CommunityAlertPreferences.setOptedIn(context, false)
+                                        communityAlertsEnabled = false
+                                        communityAlertRequestInProgress = false
+                                        communityAlertStatus = error
+                                    })
                                 } else {
-                                    participantRepository.unregisterParticipant(
-                                        onSuccess = {
-                                            CommunityAlertPreferences.setOptedIn(context, false)
-                                            communityAlertsEnabled = false
-                                            communityAlertRequestInProgress = false
-                                            communityAlertStatus = ""
-                                        },
-                                        onFailure = { error ->
-                                            communityAlertRequestInProgress = false
-                                            communityAlertStatus = error
-                                        }
-                                    )
+                                    participantRepository.unregisterParticipant(onSuccess = {
+                                        CommunityAlertPreferences.setOptedIn(context, false)
+                                        communityAlertsEnabled = false
+                                        communityAlertRequestInProgress = false
+                                        communityAlertStatus = ""
+                                    }, onFailure = { error ->
+                                        communityAlertRequestInProgress = false
+                                        communityAlertStatus = error
+                                    })
                                 }
                             },
 
@@ -481,25 +492,20 @@ fun AlertNotificationsContent() {
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
                 }
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
+
         Button(
             onClick = {
                 CaregiverNotificationManager.openNotificationSettings(context)
-            },
-            modifier = Modifier
+            }, modifier = Modifier
                 .fillMaxWidth(0.85f)
                 .height(48.dp)
                 .border(
-                    1.dp,
-                    SecondaryBlue,
-                    RoundedCornerShape(9.dp)
-                ),
-            shape = RoundedCornerShape(9.dp),
-            colors = ButtonDefaults.buttonColors(
+                    1.dp, SecondaryBlue, RoundedCornerShape(9.dp)
+                ), shape = RoundedCornerShape(9.dp), colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue
             )
         ) {
@@ -507,8 +513,9 @@ fun AlertNotificationsContent() {
                 text = "Manage Notification Settings",
                 color = SecondaryBlue,
                 fontFamily = Salsa,
-                fontSize = 16.sp
+                fontSize = 14.sp
             )
         }
     }
+}
 

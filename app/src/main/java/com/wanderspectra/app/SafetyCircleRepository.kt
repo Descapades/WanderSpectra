@@ -66,7 +66,7 @@ class SafetyCircleRepository(
 
             batch.commit()
                 .addOnSuccessListener { onSuccess(memberToSave) }
-                .addOnFailureListener { onError(it) }
+                .addOnFailureListener(onError)
 
             return
         }
@@ -98,9 +98,9 @@ class SafetyCircleRepository(
 
                 batch.commit()
                     .addOnSuccessListener { onSuccess(memberToSave) }
-                    .addOnFailureListener { onError(it) }
+                    .addOnFailureListener(onError)
             }
-            .addOnFailureListener { onError(it) }
+            .addOnFailureListener(onError)
     }
 
     fun getMembersForCaregiver(
@@ -123,9 +123,7 @@ class SafetyCircleRepository(
 
                 onSuccess(members)
             }
-            .addOnFailureListener { exception ->
-                onError(exception)
-            }
+            .addOnFailureListener(onError)
     }
 
     fun getAssignedChildIds(
@@ -140,8 +138,7 @@ class SafetyCircleRepository(
             return
         }
 
-        safetyCircleCollection
-            .document(memberId)
+        memberDocument(memberId)
             .collection("assignedChildren")
             .get()
             .addOnSuccessListener { snapshot ->
@@ -151,11 +148,8 @@ class SafetyCircleRepository(
 
                 onSuccess(childIds)
             }
-            .addOnFailureListener { exception ->
-                onError(exception)
-            }
+            .addOnFailureListener(onError)
     }
-
 
     fun isMemberAssignedToChild(
         member: SafetyCircleMember,
@@ -163,12 +157,9 @@ class SafetyCircleRepository(
         onSuccess: (Boolean) -> Unit,
         onError: (Exception) -> Unit
     ) {
-        memberDocument(member.memberId)
-            .collection("assignedChildren")
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val assignedIds = snapshot.documents.map { it.id }
-
+        getAssignedChildIds(
+            memberId = member.memberId,
+            onSuccess = { assignedIds ->
                 val isAssigned = if (assignedIds.isEmpty()) {
                     member.childId == childId
                 } else {
@@ -176,8 +167,9 @@ class SafetyCircleRepository(
                 }
 
                 onSuccess(isAssigned)
-            }
-            .addOnFailureListener { onError(it) }
+            },
+            onError = onError
+        )
     }
 
     fun removeMember(
@@ -200,9 +192,9 @@ class SafetyCircleRepository(
 
                 batch.commit()
                     .addOnSuccessListener { onSuccess() }
-                    .addOnFailureListener { onError(it) }
+                    .addOnFailureListener(onError)
             }
-            .addOnFailureListener { onError(it) }
+            .addOnFailureListener(onError)
     }
 
 }

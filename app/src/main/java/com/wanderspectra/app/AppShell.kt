@@ -78,8 +78,7 @@ enum class AppDestination {
     SHARE_WANDERSPECTRA,
     HELP_ABOUT,
     CHILD_MISSING,
-    ELOPEMENT_MODE,
-    EMERGENCY_PROFILE
+    ELOPEMENT_MODE
 }
 
 @Composable
@@ -119,29 +118,23 @@ fun AppShell(
     var emergencyChildName by remember { mutableStateOf("") }
     var emergencyChildId by remember { mutableStateOf("") }
     var incidentBusy by remember { mutableStateOf(false) }
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    var emergencyProfileReturn by remember { mutableStateOf(AppDestination.CHILD_PROFILE) }
+    val notificationPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var childProfiles by remember { mutableStateOf<List<ChildProfile>>(emptyList()) }
     var child by remember { mutableStateOf<ChildProfile?>(null) }
     val childRepository = remember { ChildProfileRepository() }
     val communityAlertManager = remember { CommunityAlertManager(context.applicationContext) }
     val coroutineScope = rememberCoroutineScope()
     val emergencyStore = remember(
-        context,
-        caregiverUid
+        context, caregiverUid
     ) {
         context.getSharedPreferences(
-            "elopement_state_$caregiverUid",
-            android.content.Context.MODE_PRIVATE
+            "elopement_state_$caregiverUid", android.content.Context.MODE_PRIVATE
         )
     }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (!isGranted) {
-            // We'll display an error message when permission is denied.
-        }
-    }
+    ) { }
 
     LaunchedEffect(caregiverUid) {
         openIncidentId = emergencyStore.getString("incidentId", null)
@@ -151,13 +144,10 @@ fun AppShell(
             emergencyStore.getBoolean("communityAlertIssued", false) && openIncidentId != null
         communityAlertStatus = if (openIncidentId != null) {
             val savedStatus = emergencyStore.getString(
-                "communityAlertStatus",
-                ""
+                "communityAlertStatus", ""
             ).orEmpty()
 
-            if (communityAlertIssued &&
-                savedStatus.startsWith("Community Alert published")
-            ) {
+            if (communityAlertIssued && savedStatus.startsWith("Community Alert published")) {
                 "Community Alert Issued ✓"
             } else {
                 savedStatus
@@ -178,15 +168,13 @@ fun AppShell(
             val restoredIncidentId = openIncidentId!!
 
             publicAlertCreated = communityAlertManager.hasActivePublicAlert(
-                incidentId = restoredIncidentId,
-                caregiverId = caregiverUid
+                incidentId = restoredIncidentId, caregiverId = caregiverUid
             )
         }
     }
 
     LaunchedEffect(caregiverUid, pendingCommunityAlertResolutionId) {
-        val alertId = pendingCommunityAlertResolutionId
-            ?: return@LaunchedEffect
+        val alertId = pendingCommunityAlertResolutionId ?: return@LaunchedEffect
 
         if (communityAlertResolutionInProgress) {
             return@LaunchedEffect
@@ -197,21 +185,12 @@ fun AppShell(
         try {
             communityAlertManager.resolveCommunityAlert(alertId)
 
-            emergencyStore.edit()
-                .remove("pendingCommunityAlertResolutionId")
-                .apply()
+            emergencyStore.edit().remove("pendingCommunityAlertResolutionId").apply()
 
             pendingCommunityAlertResolutionId = null
-
-            android.util.Log.d(
-                "CommunityAlert",
-                "Pending Community Alert resolved successfully: $alertId"
-            )
         } catch (error: Exception) {
             android.util.Log.e(
-                "CommunityAlert",
-                "Pending Community Alert resolution failed: $alertId",
-                error
+                "CommunityAlert", "Pending Community Alert resolution failed: $alertId", error
             )
         } finally {
             communityAlertResolutionInProgress = false
@@ -219,16 +198,13 @@ fun AppShell(
     }
 
     LaunchedEffect(Unit) {
-        childRepository.getChildProfiles(
-            onSuccess = { children ->
-                childProfiles = children
-                child = children.firstOrNull()
-            },
-            onFailure = {
-                childProfiles = emptyList()
-                child = null
-            }
-        )
+        childRepository.getChildProfiles(onSuccess = { children ->
+            childProfiles = children
+            child = children.firstOrNull()
+        }, onFailure = {
+            childProfiles = emptyList()
+            child = null
+        })
     }
 
     Box(
@@ -238,15 +214,13 @@ fun AppShell(
             .navigationBarsPadding()
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(BackgroundCream)
+            modifier = Modifier.fillMaxSize()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 25.dp, end = 18.dp, top = 32.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
@@ -283,13 +257,11 @@ fun AppShell(
                 }
 
                 IconButton(
-                    modifier = Modifier.size(48.dp),
-                    onClick = {
+                    modifier = Modifier.size(48.dp), onClick = {
                         showSettingsMenu = !showSettingsMenu
                         showChildProfileMenu = false
                         showIncidentHistoryMenu = false
-                    }
-                ) {
+                    }) {
                     Icon(
                         imageVector = Icons.Default.Menu,
                         contentDescription = "Open Settings",
@@ -309,18 +281,12 @@ fun AppShell(
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
                     .background(
-                        color = if (
-                            currentDestination == AppDestination.CHILD_MISSING ||
-                            currentDestination == AppDestination.ELOPEMENT_MODE
-                        ) ButtonRed else ButtonYellow,
+                        color = if (currentDestination == AppDestination.CHILD_MISSING || currentDestination == AppDestination.ELOPEMENT_MODE) ButtonRed else ButtonYellow,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .border(
                         width = 1.dp,
-                        color = if (
-                            currentDestination == AppDestination.CHILD_MISSING ||
-                            currentDestination == AppDestination.ELOPEMENT_MODE
-                        ) SecondaryRed else PrimaryBlue,
+                        color = if (currentDestination == AppDestination.CHILD_MISSING || currentDestination == AppDestination.ELOPEMENT_MODE) SecondaryRed else PrimaryBlue,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .padding(8.dp)
@@ -330,9 +296,7 @@ fun AppShell(
                         .fillMaxSize()
                         .background(color = BackgroundCream, shape = RoundedCornerShape(12.dp))
                         .border(
-                            width = 1.dp,
-                            color = PrimaryBlue,
-                            shape = RoundedCornerShape(12.dp)
+                            width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
                         )
                 ) {
                     Box(
@@ -355,8 +319,7 @@ fun AppShell(
                                     } else {
                                         AppDestination.CHILD_MISSING
                                     }
-                                }
-                            )
+                                })
 
                             AppDestination.CHILD_PROFILE -> Column(
                                 modifier = Modifier.fillMaxSize()
@@ -380,50 +343,33 @@ fun AppShell(
                                         },
                                         onBackAvailabilityChanged = { canGoBack ->
                                             childProfileCanGoBack = canGoBack
-                                        }
-                                    )
+                                        })
                                 }
                             }
 
                             AppDestination.ADD_CHILD_PROFILE -> {
-                                EditChildProfile(
-                                    child = ChildProfile(),
-                                    onCancel = {
-                                        currentDestination = AppDestination.HOME
-                                    },
-                                    onSave = { newChild ->
-                                        childRepository.createChildProfile(
-                                            childProfile = newChild,
-                                            onSuccess = { newChildId ->
-                                                val savedChild = newChild.copy(
-                                                    childId = newChildId,
-                                                    caregiverUid = caregiverUid
-                                                )
+                                EditChildProfile(child = ChildProfile(), onSave = { newChild ->
+                                    childRepository.createChildProfile(
+                                        childProfile = newChild,
+                                        onSuccess = { newChildId ->
+                                            val savedChild = newChild.copy(
+                                                childId = newChildId, caregiverUid = caregiverUid
+                                            )
 
-                                                childProfiles = childProfiles + savedChild
-                                                child = savedChild
-                                                currentDestination = AppDestination.CHILD_PROFILE
-                                            },
-                                            onFailure = { exception ->
-                                                android.widget.Toast.makeText(
-                                                    context,
-                                                    exception.message
-                                                        ?: "Unable to save child profile.",
-                                                    android.widget.Toast.LENGTH_LONG
-                                                ).show()
-                                            }
-                                        )
-                                    }
-                                )
+                                            childProfiles = childProfiles + savedChild
+                                            child = savedChild
+                                            currentDestination = AppDestination.CHILD_PROFILE
+                                        },
+                                        onFailure = { exception ->
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                exception.message
+                                                    ?: "Unable to save child profile.",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        })
+                                })
                             }
-
-                            AppDestination.EMERGENCY_PROFILE -> EmergencyProfileContent(
-                                profile = if (emergencyProfileReturn == AppDestination.ELOPEMENT_MODE)
-                                    childProfiles.firstOrNull { it.childId == emergencyChildId } else child,
-                                onBack = {
-                                    currentDestination = emergencyProfileReturn
-                                }
-                            )
 
                             AppDestination.HISTORY -> {
                                 if (selectedIncidentReport != null) {
@@ -431,8 +377,7 @@ fun AppShell(
                                         report = selectedIncidentReport!!,
                                         onNotesSaved = { notes, trigger ->
                                             selectedIncidentReport = selectedIncidentReport?.copy(
-                                                notes = notes,
-                                                possibleTrigger = trigger
+                                                notes = notes, possibleTrigger = trigger
                                             )
                                         },
                                         onBackHandlerChanged = { handler ->
@@ -440,40 +385,32 @@ fun AppShell(
                                         },
                                         onBackAvailabilityChanged = { canGoBack ->
                                             incidentReportCanGoBack = canGoBack
-                                        }
-                                    )
+                                        })
                                 } else {
                                     IncidentHistoryScreen(
                                         childId = child?.childId.orEmpty(),
-                                        childName = child?.preferredName
-                                            ?.ifBlank { child?.fullName.orEmpty() }
+                                        childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
                                             .orEmpty(),
                                         onViewReport = { incident ->
                                             selectedIncidentReport = incident
-                                        }
-                                    )
+                                        })
                                 }
                             }
 
                             AppDestination.SAFETY_CIRCLE -> SafetyCircleManagementScreen(
-                                caregiverId = FirebaseAuth.getInstance().currentUser?.uid.orEmpty(),
-                                childId = if (openIncidentId != null) emergencyChildId else child?.childId.orEmpty(),
+                                caregiverId = caregiverUid,
                                 onBackHandlerChanged = { handler ->
                                     safetyCircleBackHandler = handler
                                 },
                                 onBackAvailabilityChanged = { canGoBack ->
                                     safetyCircleCanGoBack = canGoBack
-                                }
-                            )
+                                })
 
-                            AppDestination.COMMUNITY -> CommunityContent(
-                                onBackHandlerChanged = { handler ->
-                                    communityBackHandler = handler
-                                },
-                                onBackAvailabilityChanged = { canGoBack ->
-                                    communityCanGoBack = canGoBack
-                                }
-                            )
+                            AppDestination.COMMUNITY -> CommunityContent(onBackHandlerChanged = { handler ->
+                                communityBackHandler = handler
+                            }, onBackAvailabilityChanged = { canGoBack ->
+                                communityCanGoBack = canGoBack
+                            })
 
                             AppDestination.CAREGIVER_ACCOUNT -> CaregiverAccountContent(
                                 onBackHandlerChanged = { handler ->
@@ -481,20 +418,17 @@ fun AppShell(
                                 },
                                 onBackAvailabilityChanged = { canGoBack ->
                                     caregiverAccountCanGoBack = canGoBack
-                                }
-                            )
-                            AppDestination.SAFE_ZONE_SETTINGS -> SafeZoneScreen(
-                                onAddClick = {
-                                    editingSafeZoneId = null
-                                    previousDestination = currentDestination
-                                    currentDestination = AppDestination.SAFE_ZONE_EDIT
-                                },
-                                onEditClick = { zoneId ->
-                                    editingSafeZoneId = zoneId
-                                    previousDestination = currentDestination
-                                    currentDestination = AppDestination.SAFE_ZONE_EDIT
-                                }
-                            )
+                                })
+
+                            AppDestination.SAFE_ZONE_SETTINGS -> SafeZoneScreen(onAddClick = {
+                                editingSafeZoneId = null
+                                previousDestination = currentDestination
+                                currentDestination = AppDestination.SAFE_ZONE_EDIT
+                            }, onEditClick = { zoneId ->
+                                editingSafeZoneId = zoneId
+                                previousDestination = currentDestination
+                                currentDestination = AppDestination.SAFE_ZONE_EDIT
+                            })
 
                             AppDestination.SAFE_ZONE_EDIT -> {
                                 child?.let { childProfile ->
@@ -505,10 +439,6 @@ fun AppShell(
                                             editingSafeZoneId = null
                                             currentDestination = AppDestination.SAFE_ZONE_SETTINGS
                                         },
-                                        onBack = {
-                                            editingSafeZoneId = null
-                                            currentDestination = AppDestination.SAFE_ZONE_SETTINGS
-                                        }
                                     )
                                 }
                             }
@@ -524,15 +454,15 @@ fun AppShell(
                                 children = childProfiles,
                                 locationChangeBlocked = incidentBusy || openIncidentId != null
                             )
+
                             AppDestination.SHARE_WANDERSPECTRA -> ShareWanderSpectraContent()
                             AppDestination.HELP_ABOUT -> HelpAboutContent(
                                 onTopicVisibilityChanged = { helpTopicOpen = it },
-                                onBackHandlerChanged = { helpTopicBackHandler = it }
-                            )
+                                onBackHandlerChanged = { helpTopicBackHandler = it })
+
                             AppDestination.CHILD_MISSING -> ElopementConfirmationContent(
                                 childName = child?.preferredName?.ifBlank { child?.fullName.orEmpty() }
                                     .orEmpty(),
-                                statusText = incidentStatus,
                                 isBusy = incidentBusy,
                                 onConfirm = {
                                     val selectedChild = child
@@ -544,9 +474,8 @@ fun AppShell(
                                         caregiverUid.isBlank() -> incidentStatus =
                                             "Sign in before activating Elopement Mode."
 
-                                        selectedChild == null || selectedChild.childId.isBlank() ->
-                                            incidentStatus =
-                                                "Load a child profile before activating Elopement Mode."
+                                        selectedChild == null || selectedChild.childId.isBlank() -> incidentStatus =
+                                            "Load a child profile before activating Elopement Mode."
 
                                         else -> {
                                             incidentBusy = true
@@ -572,8 +501,7 @@ fun AppShell(
                                                         .putString("childName", emergencyChildName)
                                                         .remove("communityAlertIssued")
                                                         .remove("communityAlertStatus")
-                                                        .remove("safetyCircleNotified")
-                                                        .apply()
+                                                        .remove("safetyCircleNotified").apply()
                                                     coroutineScope.launch {
                                                         incidentStatus = "Preparing public alert..."
 
@@ -585,8 +513,7 @@ fun AppShell(
                                                                 childId = selectedChild.childId,
                                                                 childName = selectedChild.preferredName.ifBlank {
                                                                     selectedChild.fullName
-                                                                }
-                                                            )
+                                                                })
 
                                                             if (openIncidentId == id) {
                                                                 publicAlertCreated = true
@@ -656,8 +583,7 @@ fun AppShell(
                                                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                                     }
                                                     ElopementNotifier.show(
-                                                        context,
-                                                        emergencyChildName
+                                                        context, emergencyChildName
                                                     )
                                                 }
                                             }
@@ -669,8 +595,7 @@ fun AppShell(
                                         incidentStatus = ""
                                         currentDestination = AppDestination.HOME
                                     }
-                                }
-                            )
+                                })
 
                             AppDestination.ELOPEMENT_MODE -> ElopementActiveContent(
                                 incidentId = openIncidentId,
@@ -679,14 +604,6 @@ fun AppShell(
                                 communityAlertIssued = communityAlertIssued,
                                 communityAlertStatus = communityAlertStatus,
                                 safetyCircleNotified = safetyCircleNotified,
-                                onEmergencyProfile = {
-                                    emergencyProfileReturn = AppDestination.ELOPEMENT_MODE
-                                    currentDestination = AppDestination.EMERGENCY_PROFILE
-                                },
-                                emergencyProfileAvailable = childProfiles.any { it.childId == emergencyChildId },
-                                onSafetyCircle = {
-                                    currentDestination = AppDestination.SAFETY_CIRCLE
-                                },
                                 onNotifySafetyCircle = {
                                     if (safetyCircleNotified) {
                                         previousDestination = AppDestination.ELOPEMENT_MODE
@@ -712,11 +629,6 @@ fun AppShell(
 
                                             !publicAlertCreated -> {
                                                 incidentStatus = "Public alert is not ready yet."
-                                            }
-
-                                            safetyCircleNotified -> {
-                                                incidentStatus =
-                                                    "Safety Circle has already been notified."
                                             }
 
                                             !SmsHelper.hasSmsPermission(context) -> {
@@ -752,19 +664,16 @@ fun AppShell(
 
                                                         if (result.sentCount > 0) {
                                                             safetyCircleNotified = true
-                                                            emergencyStore.edit()
-                                                                .putBoolean("safetyCircleNotified", true)
-                                                                .putStringSet(
-                                                                    "safetyCircleRecipients_$incidentId",
-                                                                    result.notifiedPhoneNumbers
-                                                                )
-                                                                .apply()
+                                                            emergencyStore.edit().putBoolean(
+                                                                "safetyCircleNotified", true
+                                                            ).putStringSet(
+                                                                "safetyCircleRecipients_$incidentId",
+                                                                result.notifiedPhoneNumbers
+                                                            ).apply()
                                                         }
 
                                                         incidentStatus =
-                                                            "${result.sentCount} SMS sent, " +
-                                                                    "${result.failedCount} failed, " +
-                                                                    "${result.skippedCount} skipped."
+                                                            "${result.sentCount} SMS sent, " + "${result.failedCount} failed, " + "${result.skippedCount} skipped."
 
                                                         android.widget.Toast.makeText(
                                                             context,
@@ -781,8 +690,7 @@ fun AppShell(
                                                             error,
                                                             android.widget.Toast.LENGTH_LONG
                                                         ).show()
-                                                    }
-                                                )
+                                                    })
                                             }
                                         }
                                     }
@@ -809,26 +717,30 @@ fun AppShell(
                                                 communityAlertStatus = "Creating Community Alert..."
 
                                                 try {
-                                                    val publicationResult = communityAlertManager.publishCommunityAlert(
-                                                        context = context,
-                                                        incidentId = incidentId,
-                                                        caregiverId = caregiverUid,
-                                                        childId = emergencyChildId,
-                                                        childName = emergencyChildName
-                                                    )
+                                                    val publicationResult =
+                                                        communityAlertManager.publishCommunityAlert(
+                                                            context = context,
+                                                            incidentId = incidentId,
+                                                            caregiverId = caregiverUid,
+                                                            childId = emergencyChildId,
+                                                            childName = emergencyChildName
+                                                        )
 
                                                     if (openIncidentId == incidentId) {
                                                         publicAlertCreated = true
                                                         communityAlertIssued = true
-                                                        communityAlertStatus = if (publicationResult.dryRun) {
-                                                            "Community Alert simulation completed. No notifications were sent."
-                                                        } else {
-                                                            "Community Alert Issued ✓"
-                                                        }
-                                                        emergencyStore.edit()
-                                                            .putBoolean("communityAlertIssued", true)
-                                                            .putString("communityAlertStatus", communityAlertStatus)
-                                                            .apply()
+                                                        communityAlertStatus =
+                                                            if (publicationResult.dryRun) {
+                                                                "Community Alert simulation completed. No notifications were sent."
+                                                            } else {
+                                                                "Community Alert Issued ✓"
+                                                            }
+                                                        emergencyStore.edit().putBoolean(
+                                                            "communityAlertIssued", true
+                                                        ).putString(
+                                                            "communityAlertStatus",
+                                                            communityAlertStatus
+                                                        ).apply()
                                                     }
 
                                                 } catch (error: kotlinx.coroutines.CancellationException) {
@@ -842,8 +754,7 @@ fun AppShell(
 
                                                     if (openIncidentId == incidentId) {
                                                         communityAlertStatus =
-                                                            "Unable to confirm Community Alert publication. " +
-                                                                    "Check your internet connection and try again."
+                                                            "Unable to confirm Community Alert publication. " + "Check your internet connection and try again."
                                                     }
                                                 } finally {
                                                     if (openIncidentId == incidentId) {
@@ -866,20 +777,43 @@ fun AppShell(
 
                                             if (ok) {
                                                 ElopementNotifier.showFoundSafe(
-                                                    context,
-                                                    emergencyChildName
+                                                    context, emergencyChildName
                                                 )
+
+                                                WearConnectionManager.getWearableForChild(
+                                                    context = context,
+                                                    childId = emergencyChildId
+                                                ) { node ->
+                                                    if (node != null) {
+                                                        WearConnectionManager.sendElopementToWearable(
+                                                            context = context,
+                                                            nodeId = node.id,
+                                                            isElopement = false
+                                                        ) { success ->
+                                                            if (!success) {
+                                                                android.util.Log.w(
+                                                                    "WearConnection",
+                                                                    "Unable to resolve Elopement Mode on wearable"
+                                                                )
+                                                            }
+                                                        }
+                                                    } else {
+                                                        android.util.Log.w(
+                                                            "WearConnection",
+                                                            "Unable to resolve elopement: wearable not connected"
+                                                        )
+                                                    }
+                                                }
 
                                                 val recipientKey = "safetyCircleRecipients_$id"
 
-                                                val notifiedRecipients = emergencyStore
-                                                    .getStringSet(recipientKey, emptySet())
-                                                    .orEmpty()
-                                                    .toSet()
+                                                val notifiedRecipients =
+                                                    emergencyStore.getStringSet(
+                                                        recipientKey, emptySet()
+                                                    ).orEmpty().toSet()
 
                                                 if (notifiedRecipients.isNotEmpty()) {
-                                                    emergencyStore.edit()
-                                                        .remove(recipientKey)
+                                                    emergencyStore.edit().remove(recipientKey)
                                                         .apply()
 
                                                     SafetyCircleNotificationManager.notifyFoundSafe(
@@ -889,22 +823,17 @@ fun AppShell(
                                                         onComplete = { result ->
                                                             android.widget.Toast.makeText(
                                                                 context,
-                                                                "Found Safe SMS: ${result.sentCount} sent, " +
-                                                                        "${result.failedCount} failed.",
+                                                                "Found Safe SMS: ${result.sentCount} sent, " + "${result.failedCount} failed.",
                                                                 android.widget.Toast.LENGTH_LONG
                                                             ).show()
-                                                        }
-                                                    )
+                                                        })
                                                 }
                                                 communityAlertResolutionInProgress = true
                                                 pendingCommunityAlertResolutionId = id
 
-                                                emergencyStore.edit()
-                                                    .putString(
-                                                        "pendingCommunityAlertResolutionId",
-                                                        id
-                                                    )
-                                                    .apply()
+                                                emergencyStore.edit().putString(
+                                                    "pendingCommunityAlertResolutionId", id
+                                                ).apply()
 
                                                 coroutineScope.launch {
                                                     try {
@@ -934,14 +863,11 @@ fun AppShell(
                                                         communityAlertResolutionInProgress = false
                                                     }
 
-                                                    emergencyStore.edit()
-                                                        .remove("incidentId")
-                                                        .remove("childId")
-                                                        .remove("childName")
+                                                    emergencyStore.edit().remove("incidentId")
+                                                        .remove("childId").remove("childName")
                                                         .remove("communityAlertIssued")
                                                         .remove("communityAlertStatus")
-                                                        .remove("safetyCircleNotified")
-                                                        .apply()
+                                                        .remove("safetyCircleNotified").apply()
 
                                                     openIncidentId = null
                                                     emergencyChildId = ""
@@ -963,11 +889,7 @@ fun AppShell(
                         }
                     }
 
-                    if (
-                        currentDestination != AppDestination.HOME &&
-                        currentDestination != AppDestination.ELOPEMENT_MODE &&
-                        currentDestination != AppDestination.CHILD_MISSING
-                    ) {
+                    if (currentDestination != AppDestination.HOME && currentDestination != AppDestination.ELOPEMENT_MODE && currentDestination != AppDestination.CHILD_MISSING) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -979,8 +901,7 @@ fun AppShell(
                                 androidx.compose.material3.TextButton(
                                     onClick = {
                                         currentDestination = AppDestination.ELOPEMENT_MODE
-                                    },
-                                    contentPadding = PaddingValues(0.dp)
+                                    }, contentPadding = PaddingValues(0.dp)
                                 ) {
                                     Text(
                                         text = "Active Elopement",
@@ -992,63 +913,54 @@ fun AppShell(
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
-                                androidx.compose.material3.TextButton(
-                                    onClick = {
-                                        when {
-                                            currentDestination == AppDestination.HELP_ABOUT &&
-                                                    helpTopicOpen &&
-                                                    helpTopicBackHandler != null -> {
-                                                helpTopicBackHandler?.invoke()
-                                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    when {
+                                        currentDestination == AppDestination.HELP_ABOUT && helpTopicOpen && helpTopicBackHandler != null -> {
+                                            helpTopicBackHandler?.invoke()
+                                        }
 
-                                            currentDestination == AppDestination.COMMUNITY &&
-                                                    communityCanGoBack &&
-                                                    communityBackHandler != null -> {
-                                                communityBackHandler?.invoke()
-                                            }
+                                        currentDestination == AppDestination.COMMUNITY && communityCanGoBack && communityBackHandler != null -> {
+                                            communityBackHandler?.invoke()
+                                        }
 
-                                            currentDestination == AppDestination.SAFETY_CIRCLE &&
-                                                    safetyCircleCanGoBack &&
-                                                    safetyCircleBackHandler != null -> {
-                                                safetyCircleBackHandler?.invoke()
-                                            }
+                                        currentDestination == AppDestination.SAFETY_CIRCLE && safetyCircleCanGoBack && safetyCircleBackHandler != null -> {
+                                            safetyCircleBackHandler?.invoke()
+                                        }
 
-                                            currentDestination == AppDestination.HISTORY &&
-                                                    selectedIncidentReport != null -> {
-                                                if (incidentReportCanGoBack) {
-                                                    incidentReportBackHandler?.invoke()
-                                                } else {
-                                                    selectedIncidentReport = null
-                                                }
-                                            }
-
-                                            currentDestination == AppDestination.CHILD_PROFILE &&
-                                                    childProfileCanGoBack -> {
-                                                childProfileBackHandler?.invoke()
-                                            }
-
-                                            currentDestination == AppDestination.CAREGIVER_ACCOUNT &&
-                                                    caregiverAccountCanGoBack -> {
-                                                caregiverAccountBackHandler?.invoke()
-                                            }
-
-                                            else -> {
-                                                val destination = previousDestination
-                                                previousDestination = AppDestination.HOME
-                                                currentDestination = destination
+                                        currentDestination == AppDestination.HISTORY && selectedIncidentReport != null -> {
+                                            if (incidentReportCanGoBack) {
+                                                incidentReportBackHandler?.invoke()
+                                            } else {
+                                                selectedIncidentReport = null
                                             }
                                         }
-                                    },
-                                    modifier = Modifier.defaultMinSize(minWidth = 0.dp),
-                                    contentPadding = PaddingValues(0.dp)
-                                ) {
-                                    Text(
-                                        text = "Back",
-                                        color = PrimaryBlue,
-                                        fontFamily = Salsa,
-                                        fontSize = 18.sp
-                                    )
-                                }
+
+                                        currentDestination == AppDestination.CHILD_PROFILE && childProfileCanGoBack -> {
+                                            childProfileBackHandler?.invoke()
+                                        }
+
+                                        currentDestination == AppDestination.CAREGIVER_ACCOUNT && caregiverAccountCanGoBack -> {
+                                            caregiverAccountBackHandler?.invoke()
+                                        }
+
+                                        else -> {
+                                            val destination = previousDestination
+                                            previousDestination = AppDestination.HOME
+                                            currentDestination = destination
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.defaultMinSize(minWidth = 0.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(
+                                    text = "Back",
+                                    color = PrimaryBlue,
+                                    fontFamily = Salsa,
+                                    fontSize = 18.sp
+                                )
+                            }
                         }
                     }
 
@@ -1056,8 +968,7 @@ fun AppShell(
             }
 
             CaregiverSightingNotifications(
-                caregiverId = caregiverUid,
-                childId = child?.childId.orEmpty()
+                caregiverId = caregiverUid, childId = child?.childId.orEmpty()
             )
 
             AppBottomNavigation(
@@ -1077,8 +988,7 @@ fun AppShell(
                 onIncidentHistoryClick = {
                     showIncidentHistoryMenu = !showIncidentHistoryMenu
                     showChildProfileMenu = false
-                }
-            )
+                })
         }
 
         if (showChildProfileMenu) {
@@ -1088,13 +998,10 @@ fun AppShell(
                     .padding(start = 28.dp, bottom = 105.dp)
                     .width(200.dp)
                     .background(
-                        color = BackgroundCream,
-                        shape = RoundedCornerShape(10.dp)
+                        color = BackgroundCream, shape = RoundedCornerShape(10.dp)
                     )
                     .border(
-                        width = 1.dp,
-                        color = PrimaryBlue,
-                        shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                     )
             ) {
                 childProfiles.forEach { profile ->
@@ -1112,8 +1019,7 @@ fun AppShell(
                                 }
                                 showChildProfileMenu = false
                             }
-                            .padding(12.dp)
-                    )
+                            .padding(12.dp))
                 }
                 SettingsMenuItem("+ Add Child Profile") {
                     showChildProfileMenu = false
@@ -1131,13 +1037,10 @@ fun AppShell(
                     .padding(start = 28.dp, bottom = 105.dp)
                     .width(200.dp)
                     .background(
-                        color = BackgroundCream,
-                        shape = RoundedCornerShape(10.dp)
+                        color = BackgroundCream, shape = RoundedCornerShape(10.dp)
                     )
                     .border(
-                        width = 1.dp,
-                        color = PrimaryBlue,
-                        shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                     )
             ) {
                 childProfiles.forEach { profile ->
@@ -1155,8 +1058,7 @@ fun AppShell(
                                 }
                                 showIncidentHistoryMenu = false
                             }
-                            .padding(12.dp)
-                    )
+                            .padding(12.dp))
                 }
             }
         }
@@ -1173,8 +1075,7 @@ fun AppShell(
                         currentDestination = destination
                     }
                     showSettingsMenu = false
-                }
-            )
+                })
         }
     }
 }
@@ -1202,8 +1103,7 @@ fun AppBottomNavigation(
             isSelected = currentDestination == AppDestination.HOME,
             onClick = {
                 onDestinationSelected(AppDestination.HOME)
-            }
-        )
+            })
 
         AppNavigationButton(
             icon = Icons.Default.Person,
@@ -1225,8 +1125,7 @@ fun AppBottomNavigation(
             isSelected = currentDestination == AppDestination.SAFETY_CIRCLE,
             onClick = {
                 onDestinationSelected(AppDestination.SAFETY_CIRCLE)
-            }
-        )
+            })
 
         AppNavigationButton(
             icon = Icons.Default.Groups,
@@ -1234,17 +1133,13 @@ fun AppBottomNavigation(
             isSelected = currentDestination == AppDestination.COMMUNITY,
             onClick = {
                 onDestinationSelected(AppDestination.COMMUNITY)
-            }
-        )
+            })
     }
 }
 
 @Composable
 fun AppNavigationButton(
-    icon: ImageVector,
-    contentDescription: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
+    icon: ImageVector, contentDescription: String, isSelected: Boolean, onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -1254,22 +1149,16 @@ fun AppNavigationButton(
                 shape = RoundedCornerShape(12.dp)
             )
             .clickable { onClick() }
-            .padding(6.dp),
-        contentAlignment = Alignment.Center
-    ) {
+            .padding(6.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
                 .size(58.dp)
                 .background(
-                    color = ButtonYellow,
-                    shape = RoundedCornerShape(10.dp)
+                    color = ButtonYellow, shape = RoundedCornerShape(10.dp)
                 )
                 .border(
-                    width = 1.dp,
-                    color = PrimaryBlue,
-                    shape = RoundedCornerShape(10.dp)
-                ),
-            contentAlignment = Alignment.Center
+                    width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
+                ), contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
@@ -1328,8 +1217,7 @@ fun SettingsMenu(
 
 @Composable
 fun SettingsMenuItem(
-    text: String,
-    onClick: () -> Unit = {}
+    text: String, onClick: () -> Unit = {}
 ) {
     Text(
         text = text,
@@ -1339,8 +1227,7 @@ fun SettingsMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 12.dp)
-    )
+            .padding(horizontal = 18.dp, vertical = 12.dp))
 }
 
 

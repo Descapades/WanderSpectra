@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -43,16 +44,15 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
+import com.wanderspectra.app.ui.theme.White
 
 private const val COMMUNITY_URL =
     "https://wanderspectra-community.pages.dev/"
 
-private fun generateQrCode(
-    content: String,
-    size: Int = 512
-): Bitmap {
+private fun generateQrCode(): Bitmap {
+    val size = 512
     val matrix = QRCodeWriter().encode(
-        content,
+        COMMUNITY_URL,
         BarcodeFormat.QR_CODE,
         size,
         size
@@ -79,8 +79,18 @@ private fun generateQrCode(
 fun ShareWanderSpectraContent() {
     val context = LocalContext.current
     val qrCode = remember {
-        generateQrCode(COMMUNITY_URL).asImageBitmap()
+        generateQrCode().asImageBitmap()
     }
+    val cardShape = RoundedCornerShape(12.dp)
+    val buttonShape = RoundedCornerShape(10.dp)
+    val shareButtonColors = ButtonDefaults.buttonColors(
+        containerColor = ButtonBlue,
+        contentColor = SecondaryBlue
+    )
+    val shareButtonBorder = BorderStroke(1.dp, PrimaryBlue)
+    val shareButtonModifier = Modifier
+        .fillMaxWidth(0.85f)
+        .height(48.dp)
 
     Column(
         modifier = Modifier
@@ -89,12 +99,12 @@ fun ShareWanderSpectraContent() {
             .verticalScroll(rememberScrollState())
             .background(
                 color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .padding(20.dp)
     ) {
@@ -133,8 +143,8 @@ fun ShareWanderSpectraContent() {
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .background(
-                    color = androidx.compose.ui.graphics.Color.White,
-                    shape = RoundedCornerShape(12.dp)
+                    color = White,
+                    shape = cardShape
                 )
                 .padding(12.dp)
         ) {
@@ -172,16 +182,11 @@ fun ShareWanderSpectraContent() {
                     Intent.createChooser(shareIntent, "Share WanderSpectra")
                 )
             },
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .align(Alignment.CenterHorizontally)
-                .height(48.dp),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, PrimaryBlue),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonBlue,
-                contentColor = SecondaryBlue
-            )
+            modifier = shareButtonModifier
+                .align(Alignment.CenterHorizontally),
+            shape = buttonShape,
+            border = shareButtonBorder,
+            colors = shareButtonColors
         ) {
             Text(
                 text = "Share Link",
@@ -205,7 +210,7 @@ fun ShareWanderSpectraContent() {
                     )
                 )
 
-                if (android.os.Build.VERSION.SDK_INT < 33) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                     Toast.makeText(
                         context,
                         "Link copied to clipboard",
@@ -213,16 +218,11 @@ fun ShareWanderSpectraContent() {
                     ).show()
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .align(Alignment.CenterHorizontally)
-                .height(48.dp),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, PrimaryBlue),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonBlue,
-                contentColor = SecondaryBlue
-            )
+            modifier = shareButtonModifier
+                .align(Alignment.CenterHorizontally),
+            shape = buttonShape,
+            border = shareButtonBorder,
+            colors = shareButtonColors
         ) {
             Text(
                 text = "Copy Link",

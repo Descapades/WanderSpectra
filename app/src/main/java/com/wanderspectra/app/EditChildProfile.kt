@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,13 +44,10 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
-import androidx.compose.foundation.layout.imePadding
 
 @Composable
 fun EditChildProfile(
-    child: ChildProfile,
-    onCancel: () -> Unit,
-    onSave: (ChildProfile) -> Unit
+    child: ChildProfile, onSave: (ChildProfile) -> Unit
 ) {
     val context = LocalContext.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -70,14 +68,13 @@ fun EditChildProfile(
     var calmingStrategies by remember(child.childId) { mutableStateOf(child.calmingStrategies) }
     var safetyConcerns by remember(child.childId) { mutableStateOf(child.safetyConcerns) }
     var selectedPhotoUri by remember(child.childId) { mutableStateOf<Uri?>(null) }
-    val photoPickerLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia()
-        ) { uri ->
-            if (uri != null) {
-                selectedPhotoUri = uri
-            }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedPhotoUri = uri
         }
+    }
 
     Column(
         modifier = Modifier
@@ -86,48 +83,32 @@ fun EditChildProfile(
             .verticalScroll(rememberScrollState())
             .imePadding()
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
         Text(
-            text = "Child Information",
-            color = SecondaryRed,
-            fontFamily = Salsa,
-            fontSize = 24.sp
+            text = "Child Information", color = SecondaryRed, fontFamily = Salsa, fontSize = 24.sp
         )
 
         if (errorMessage != null) {
             Text(
-                text = errorMessage ?: "",
-                color = EmergencyRed,
-                fontSize = 14.sp
+                text = errorMessage ?: "", color = EmergencyRed, fontSize = 14.sp
             )
         }
 
         OnboardingField(
-            label = "Enter Child Name",
-            placeholder = "Name",
-            value = fullName,
-            onValueChange = {
+            label = "Enter Child Name", placeholder = "Name", value = fullName, onValueChange = {
                 fullName = it
-            }
-        )
+            })
 
         OnboardingField(
-            label = "Preferred Name",
-            placeholder = "Name",
-            value = preferredName,
-            onValueChange = {
+            label = "Preferred Name", placeholder = "Name", value = preferredName, onValueChange = {
                 preferredName = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Enter Child Birthdate",
@@ -135,8 +116,7 @@ fun EditChildProfile(
             value = birthdate,
             onValueChange = {
                 birthdate = it
-            }
-        )
+            })
 
         Text(
             text = "Upload Child Profile Picture",
@@ -158,8 +138,7 @@ fun EditChildProfile(
                             ActivityResultContracts.PickVisualMedia.ImageOnly
                         )
                     )
-                },
-            contentAlignment = Alignment.Center
+                }, contentAlignment = Alignment.Center
         ) {
             if (selectedPhotoUri != null) {
                 AsyncImage(
@@ -170,10 +149,7 @@ fun EditChildProfile(
                         .clip(RoundedCornerShape(10.dp)),
                     contentScale = ContentScale.Crop
                 )
-            } else if (
-                child.photoUrl.startsWith("http://") ||
-                child.photoUrl.startsWith("https://")
-            ) {
+            } else if (child.photoUrl.startsWith("http://") || child.photoUrl.startsWith("https://")) {
                 AsyncImage(
                     model = child.photoUrl,
                     contentDescription = "Child profile picture",
@@ -184,10 +160,7 @@ fun EditChildProfile(
                 )
             } else {
                 Text(
-                    text = "Add Photo",
-                    color = SecondaryBlue,
-                    fontFamily = Salsa,
-                    fontSize = 14.sp
+                    text = "Add Photo", color = SecondaryBlue, fontFamily = Salsa, fontSize = 14.sp
                 )
             }
         }
@@ -195,40 +168,24 @@ fun EditChildProfile(
         Spacer(modifier = Modifier.height(12.dp))
 
         OnboardingField(
-            label = "Height",
-            placeholder = "Height",
-            value = height,
-            onValueChange = {
+            label = "Height", placeholder = "Height", value = height, onValueChange = {
                 height = it
-            }
-        )
+            })
 
         OnboardingField(
-            label = "Weight",
-            placeholder = "Weight",
-            value = weight,
-            onValueChange = {
+            label = "Weight", placeholder = "Weight", value = weight, onValueChange = {
                 weight = it
-            }
-        )
+            })
 
         OnboardingField(
-            label = "Hair Color",
-            placeholder = "Hair Color",
-            value = hairColor,
-            onValueChange = {
+            label = "Hair Color", placeholder = "Hair Color", value = hairColor, onValueChange = {
                 hairColor = it
-            }
-        )
+            })
 
         OnboardingField(
-            label = "Eye Color",
-            placeholder = "Eye Color",
-            value = eyeColor,
-            onValueChange = {
+            label = "Eye Color", placeholder = "Eye Color", value = eyeColor, onValueChange = {
                 eyeColor = it
-            }
-        )
+            })
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -240,13 +197,9 @@ fun EditChildProfile(
         )
 
         OnboardingField(
-            label = "Allergies",
-            placeholder = "Allergies",
-            value = allergies,
-            onValueChange = {
+            label = "Allergies", placeholder = "Allergies", value = allergies, onValueChange = {
                 allergies = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Medical Considerations",
@@ -254,8 +207,7 @@ fun EditChildProfile(
             value = medicalConsiderations,
             onValueChange = {
                 medicalConsiderations = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Critical Information",
@@ -263,16 +215,12 @@ fun EditChildProfile(
             value = criticalInformation,
             onValueChange = {
                 criticalInformation = it
-            }
-        )
+            })
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Communication",
-            color = SecondaryRed,
-            fontFamily = Salsa,
-            fontSize = 24.sp
+            text = "Communication", color = SecondaryRed, fontFamily = Salsa, fontSize = 24.sp
         )
 
         OnboardingField(
@@ -281,8 +229,7 @@ fun EditChildProfile(
             value = communicationStyle,
             onValueChange = {
                 communicationStyle = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Helpful Information",
@@ -290,8 +237,7 @@ fun EditChildProfile(
             value = helpfulCommunicationInfo,
             onValueChange = {
                 helpfulCommunicationInfo = it
-            }
-        )
+            })
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -308,8 +254,7 @@ fun EditChildProfile(
             value = sensorySensitivities,
             onValueChange = {
                 sensorySensitivities = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Elopement Triggers",
@@ -317,8 +262,7 @@ fun EditChildProfile(
             value = elopementTriggers,
             onValueChange = {
                 elopementTriggers = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Calming Strategies",
@@ -326,8 +270,7 @@ fun EditChildProfile(
             value = calmingStrategies,
             onValueChange = {
                 calmingStrategies = it
-            }
-        )
+            })
 
         OnboardingField(
             label = "Safety Concerns",
@@ -335,14 +278,12 @@ fun EditChildProfile(
             value = safetyConcerns,
             onValueChange = {
                 safetyConcerns = it
-            }
-        )
+            })
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Button(
                 onClick = {
@@ -381,8 +322,7 @@ fun EditChildProfile(
                             },
                             onFailure = { message ->
                                 errorMessage = message
-                            }
-                        )
+                            })
                     } else {
                         saveChild(child.photoUrl)
                     }
@@ -393,16 +333,12 @@ fun EditChildProfile(
                     .height(48.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonBlue,
-                    contentColor = SecondaryBlue
+                    containerColor = ButtonBlue, contentColor = SecondaryBlue
                 ),
                 border = BorderStroke(1.dp, PrimaryBlue),
             ) {
                 Text(
-                    text = "Save",
-                    fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    color = SecondaryBlue
+                    text = "Save", fontFamily = Salsa, fontSize = 16.sp, color = SecondaryBlue
                 )
             }
         }

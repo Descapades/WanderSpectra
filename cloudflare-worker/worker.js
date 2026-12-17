@@ -1,4 +1,7 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+
+const FIREBASE_PROJECT_ID = "wanderspectra-72e32";
+
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
   const earthRadiusKm = 6371;
   const toRadians = (degrees) => degrees * (Math.PI / 180);
@@ -93,9 +96,8 @@ async function getFirebaseAccessToken(env) {
 }
 async function getCommunityAlertParticipants(env) {
   const accessToken = await getFirebaseAccessToken(env);
-  const projectId = "wanderspectra-72e32";
   const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
+    `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
     `/databases/(default)/documents/communityAlertParticipants`;
   const response = await fetch(url, {
     method: "GET",
@@ -171,7 +173,7 @@ async function sendCommunityAlertNotification(
 ) {
   const accessToken = await getFirebaseAccessToken(env);
   const response = await fetch(
-    "https://fcm.googleapis.com/v1/projects/wanderspectra-72e32/messages:send",
+    `https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`,
     {
       method: "POST",
       headers: {
@@ -194,7 +196,7 @@ async function sendCommunityAlertNotification(
   if (!response.ok) {
     throw new Error(`FCM delivery request failed: ${response.status}`);
   }
-  return await response.json();
+  return response.json();
 }
 
 async function getSightingReport(env, reportId) {
@@ -202,9 +204,8 @@ async function getSightingReport(env, reportId) {
     throw new Error("Invalid sighting report ID");
   }
   const accessToken = await getFirebaseAccessToken(env);
-  const projectId = "wanderspectra-72e32";
   const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
+    `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
     `/databases/(default)/documents/sightingReports/${reportId}`;
   const response = await fetch(url, {
     method: "GET",
@@ -215,7 +216,7 @@ async function getSightingReport(env, reportId) {
   if (!response.ok) {
     throw new Error("Unable to retrieve sighting report");
   }
-  return await response.json();
+  return response.json();
 }
 async function verifySightingAlert(env, report) {
   const fields = report.fields || {};
@@ -224,9 +225,8 @@ async function verifySightingAlert(env, report) {
     throw new Error("Invalid Community Alert ID");
   }
   const accessToken = await getFirebaseAccessToken(env);
-  const projectId = "wanderspectra-72e32";
   const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
+    `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
     `/databases/(default)/documents/communityAlerts/${alertId}`;
   const response = await fetch(url, {
     headers: {
@@ -251,10 +251,9 @@ async function verifySightingAlert(env, report) {
 }
 async function createCaregiverSightingNotification(env, alertId, caregiverId, reportId) {
   const accessToken = await getFirebaseAccessToken(env);
-  const projectId = "wanderspectra-72e32";
-  const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
-    `/databases/(default)/documents/caregiverSightingNotifications?documentId=${encodeURIComponent(reportId)}`;
+ const url =
+   `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
+   `/databases/(default)/documents/caregiverSightingNotifications?documentId=${encodeURIComponent(reportId)}`;
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -289,9 +288,7 @@ async function publishCommunityAlert(env, alertId) {
            await distributeBrowserCommunityAlert(env, alert, dryRun);
 
        console.log(
-           dryRun
-               ? "Browser distribution dry-run results:"
-               : "Browser distribution live results:",
+           "Browser distribution live results:",
            browserDistribution
        );
     } catch (error) {
@@ -342,8 +339,8 @@ async function getChildProfileForAlert(env, alertId) {
     throw new Error("Invalid Community Alert ID");
   }
   const accessToken = await getFirebaseAccessToken(env);
-  const baseUrl =
-    "https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents";
+ const baseUrl =
+   `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
   const headers = {
     Authorization: `Bearer ${accessToken}`
   };
@@ -356,13 +353,9 @@ if (!alertResponse.ok) {
 }
 const alert = await alertResponse.json();
 const fields = alert.fields || {};
-const status = fields.status?.stringValue;
-const resolvedAt = fields.resolvedAt?.timestampValue;
-const resolvedTime = resolvedAt ? Date.parse(resolvedAt) : NaN;
-const isVisible = status === "ACTIVE";
-if (!isVisible) {
-  throw new Error("Community Alert is no longer available");
-}
+if (fields.status?.stringValue !== "ACTIVE") {
+     throw new Error("Community Alert is no longer available");
+ }
   const caregiverId = fields.caregiverId?.stringValue;
   const childId = fields.childId?.stringValue;
   if (
@@ -412,9 +405,8 @@ async function getActiveCommunityAlert(env, alertId) {
     throw new Error("Invalid alert ID");
   }
   const accessToken = await getFirebaseAccessToken(env);
-  const projectId = "wanderspectra-72e32";
   const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}` +
+    `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
     `/databases/(default)/documents/communityAlerts/${alertId}`;
   const response = await fetch(url, {
     method: "GET",
@@ -1213,7 +1205,7 @@ if (
 // Never return reporter IDs or unrelated Firestore fields.
 async function getPublicCommunitySightings(env, alertId) {
   const accessToken = await getFirebaseAccessToken(env);
-  const base = "https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents";
+ const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
   const headers = { Authorization: `Bearer ${accessToken}` };
   const alertResponse = await fetch(`${base}/communityAlerts/${alertId}`, { headers });
   if (alertResponse.status === 404) return { status: 404, sightings: [] };
@@ -1281,7 +1273,7 @@ async function verifyPublicSightingTurnstile(env, token, request) {
 async function createPublicSighting(env, body) {
   const alertId = body.alertId;
   const accessToken = await getFirebaseAccessToken(env);
-  const base = "https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents";
+  const base = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
   const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
   const alertResponse = await fetch(`${base}/communityAlerts/${encodeURIComponent(alertId)}`, { headers });
   if (!alertResponse.ok) return { status: 404 };
@@ -1319,7 +1311,7 @@ async function createPublicSighting(env, body) {
   return { status: 201, reportId, notificationCreated };
 }
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 if (url.pathname === "/test-web-push") {
     const origin = request.headers.get("Origin");
@@ -2332,7 +2324,7 @@ if (
 }
   const accessToken = await getFirebaseAccessToken(env);
 const alertResponse = await fetch(
-  `https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents/communityAlerts/${alertId}`,
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/communityAlerts/${alertId}`,
   {
     headers: {
       Authorization: `Bearer ${accessToken}`
@@ -2360,7 +2352,7 @@ if (!incidentId || !/^[A-Za-z0-9_-]{1,128}$/.test(incidentId)) {
   );
 }
 const incidentResponse = await fetch(
-  `https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents/incidents/${incidentId}`,
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/incidents/${incidentId}`,
   {
     headers: {
       Authorization: `Bearer ${accessToken}`
@@ -2417,7 +2409,7 @@ if (
 }
 if (alertFields.communityPublished?.booleanValue !== true) {
     const publicationResponse = await fetch(
-        `https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)/documents:commit`,
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`,
         {
             method: "POST",
             headers: {
@@ -2483,7 +2475,7 @@ if (
     }
     const accessToken = await getFirebaseAccessToken(env);
     const firestoreBase =
-      "https://firestore.googleapis.com/v1/projects/wanderspectra-72e32/databases/(default)";
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)`;
     // Alert document IDs match incident IDs. Verify the closed incident
     // and its owner BEFORE treating a missing alert as resolved.
     const incidentResponse = await fetch(
@@ -2567,7 +2559,7 @@ if (
     const resolvedAt = new Date().toISOString();
     const updateDocument = {
       update: {
-        name: `projects/wanderspectra-72e32/databases/(default)/documents/communityAlerts/${alertId}`,
+        name: `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/communityAlerts/${alertId}`,
         fields: {
           status: { stringValue: "RESOLVED" },
           resolvedAt: { timestampValue: resolvedAt },
@@ -2768,7 +2760,7 @@ if (
     const accessToken = await getFirebaseAccessToken(env);
     const firestoreUrl =
       "https://firestore.googleapis.com/v1/projects/" +
-      "wanderspectra-72e32/databases/(default)/documents/" +
+      `${FIREBASE_PROJECT_ID}/databases/(default)/documents/` +
       `communityAlerts/${alertId}`;
     const response = await fetch(firestoreUrl, {
       headers: {
@@ -2858,7 +2850,8 @@ if (
   );
 }
 }
-  // Authenticated Community Alert history  // RESOLVED alerts remain visible for 24 hours.  // Authenticated Community Alert history  // RESOLVED alerts remain visible for 24 hours.
+  // Authenticated Community Alert history.
+  // RESOLVED alerts remain visible for 24 hours.
 if (
   url.pathname === "/resolved-community-alerts" &&
   request.method === "GET"
@@ -2879,7 +2872,7 @@ if (
     const accessToken = await getFirebaseAccessToken(env);
     const firestoreUrl =
       "https://firestore.googleapis.com/v1/projects/" +
-      "wanderspectra-72e32/databases/(default)/documents:runQuery";
+      `${FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`;
     const queryResponse = await fetch(firestoreUrl, {
       method: "POST",
       headers: {
@@ -2997,3 +2990,4 @@ if (
     );
   }
 };
+

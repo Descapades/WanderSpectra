@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -40,24 +40,27 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.foundation.layout.imePadding
+import com.wanderspectra.app.ui.theme.White
 
 @Composable
 fun SafetyCircleMemberFormScreen(
     member: SafetyCircleMember,
     saveError: String?,
-    onBack: () -> Unit,
     onSave: (SafetyCircleMember, Set<String>) -> Unit,
     isSaving: Boolean,
 ) {
     var children by remember { mutableStateOf<List<ChildProfile>>(emptyList()) }
-    var selectedChildIds by remember(member.memberId) { mutableStateOf(member.childId.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet<String>()) }
+    var selectedChildIds by remember(member.memberId) {
+        mutableStateOf(member.childId.takeIf { it.isNotBlank() }?.let { setOf(it) }
+            ?: emptySet<String>())
+    }
     var assignmentsLoading by remember(member.memberId) { mutableStateOf(member.memberId.isNotBlank()) }
     var name by remember(member.memberId) { mutableStateOf(member.name) }
     var relationship by remember(member.memberId) { mutableStateOf(member.relationship) }
@@ -81,6 +84,7 @@ fun SafetyCircleMemberFormScreen(
                             ?.let { setOf(it) }
                             ?: emptySet()
                     }
+
                     assignmentsLoading = false
                 },
                 onError = { exception ->
@@ -101,6 +105,22 @@ fun SafetyCircleMemberFormScreen(
         )
     }
 
+    val memberSwitchColors = SwitchDefaults.colors(
+        checkedThumbColor = White,
+        checkedTrackColor = PrimaryBlue,
+        checkedBorderColor = PrimaryBlue,
+        uncheckedThumbColor = White,
+        uncheckedTrackColor = ButtonRed,
+        uncheckedBorderColor = EmergencyRed
+    )
+
+    val locationRadioColors = RadioButtonDefaults.colors(
+        selectedColor = SecondaryBlue,
+        unselectedColor = SecondaryBlue
+    )
+
+    val cardShape = RoundedCornerShape(12.dp)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -109,12 +129,12 @@ fun SafetyCircleMemberFormScreen(
             .imePadding()
             .background(
                 color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .padding(20.dp)
     ) {
@@ -183,14 +203,7 @@ fun SafetyCircleMemberFormScreen(
             Switch(
                 checked = isActive,
                 onCheckedChange = { isActive = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = Color(0xFF4681B2),
-                    checkedBorderColor = Color(0xFF4681B2),
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE2A0A2),
-                    uncheckedBorderColor = Color(0xFFC34A5B)
-                ),
+                colors = memberSwitchColors,
                 modifier = Modifier.height(40.dp)
             )
         }
@@ -216,14 +229,7 @@ fun SafetyCircleMemberFormScreen(
             Switch(
                 checked = elopementAlertsEnabled,
                 onCheckedChange = { elopementAlertsEnabled = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = Color(0xFF4681B2),
-                    checkedBorderColor = Color(0xFF4681B2),
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE2A0A2),
-                    uncheckedBorderColor = Color(0xFFC34A5B)
-                ),
+                colors = memberSwitchColors,
                 modifier = Modifier.height(40.dp)
             )
         }
@@ -244,10 +250,7 @@ fun SafetyCircleMemberFormScreen(
             RadioButton(
                 selected = locationAccess == "ALWAYS",
                 onClick = { locationAccess = "ALWAYS" },
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = SecondaryBlue,
-                    unselectedColor = SecondaryBlue
-                )
+                colors = locationRadioColors
             )
 
             Text(
@@ -267,10 +270,7 @@ fun SafetyCircleMemberFormScreen(
             RadioButton(
                 selected = locationAccess == "DURING_ELOPEMENT",
                 onClick = { locationAccess = "DURING_ELOPEMENT" },
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = SecondaryBlue,
-                    unselectedColor = SecondaryBlue
-                )
+                colors = locationRadioColors
             )
 
             Text(
@@ -317,6 +317,7 @@ fun SafetyCircleMemberFormScreen(
 
                     Switch(
                         checked = child.childId in selectedChildIds,
+                        enabled = !assignmentsLoading && !isSaving,
                         onCheckedChange = { enabled ->
                             selectedChildIds = if (enabled) {
                                 selectedChildIds + child.childId
@@ -324,14 +325,7 @@ fun SafetyCircleMemberFormScreen(
                                 selectedChildIds - child.childId
                             }
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF4681B2),
-                            checkedBorderColor = Color(0xFF4681B2),
-                            uncheckedThumbColor = Color.White,
-                            uncheckedTrackColor = Color(0xFFE2A0A2),
-                            uncheckedBorderColor = Color(0xFFC34A5B)
-                        ),
+                        colors = memberSwitchColors,
                         modifier = Modifier.height(40.dp)
                     )
                 }

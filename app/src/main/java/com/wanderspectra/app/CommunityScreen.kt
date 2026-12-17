@@ -25,7 +25,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,8 +58,7 @@ import java.util.concurrent.TimeUnit
 
 @Composable
 fun CommunityContent(
-    onBackHandlerChanged: (() -> Unit) -> Unit,
-    onBackAvailabilityChanged: (Boolean) -> Unit
+    onBackHandlerChanged: (() -> Unit) -> Unit, onBackAvailabilityChanged: (Boolean) -> Unit
 ) {
     val repository = remember { CommunityAlertRepository() }
     var alerts by remember { mutableStateOf<List<CommunityAlert>>(emptyList()) }
@@ -68,6 +66,7 @@ fun CommunityContent(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedAlert by remember { mutableStateOf<CommunityAlert?>(null) }
     var showingSightingForm by remember { mutableStateOf(false) }
+    var sightingSubmitting by remember { mutableStateOf(false) }
     var showingEmergencyProfile by remember { mutableStateOf(false) }
     var sightingBackHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
     var emergencyProfile by remember { mutableStateOf<ChildProfile?>(null) }
@@ -110,28 +109,25 @@ fun CommunityContent(
     DisposableEffect(locationManager) {
         val cancellationSource = CancellationTokenSource()
 
-        isLocationLoading = false
         locationError = null
         userLocation = null
-
         isLocationLoading = true
 
-            locationManager.getCurrentLocation(
-                requireOptIn = false,
-                cancellationToken = cancellationSource.token,
-                onSuccess = { latitude, longitude ->
-                    if (!cancellationSource.token.isCancellationRequested) {
-                        userLocation = LatLng(latitude, longitude)
-                        isLocationLoading = false
-                    }
-                },
-                onFailure = { error ->
-                    if (!cancellationSource.token.isCancellationRequested) {
-                        locationError = error
-                        isLocationLoading = false
-                    }
+        locationManager.getCurrentLocation(
+            requireOptIn = false,
+            cancellationToken = cancellationSource.token,
+            onSuccess = { latitude, longitude ->
+                if (!cancellationSource.token.isCancellationRequested) {
+                    userLocation = LatLng(latitude, longitude)
+                    isLocationLoading = false
                 }
-            )
+            },
+            onFailure = { error ->
+                if (!cancellationSource.token.isCancellationRequested) {
+                    locationError = error
+                    isLocationLoading = false
+                }
+            })
 
         onDispose {
             cancellationSource.cancel()
@@ -143,7 +139,12 @@ fun CommunityContent(
         onBackHandlerChanged {
             when {
                 showingEmergencyProfile -> showingEmergencyProfile = false
-                showingSightingForm -> showingSightingForm = false
+                showingSightingForm -> {
+                    if (!sightingSubmitting) {
+                        showingSightingForm = false
+                    }
+                }
+
                 sightingBackHandler != null -> sightingBackHandler?.invoke()
                 selectedAlert != null -> selectedAlert = null
             }
@@ -153,10 +154,7 @@ fun CommunityContent(
     LaunchedEffect(Unit) {
         while (isActive) {
             try {
-                alerts = repository.getAlerts().sortedWith(
-                    compareByDescending<CommunityAlert> { it.status == "ACTIVE" }
-                        .thenByDescending { it.createdAt?.seconds ?: 0L }
-                )
+                alerts = repository.getAlerts()
                 errorMessage = null
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Unable to load alerts"
@@ -177,9 +175,7 @@ fun CommunityContent(
     }
 
     val filteredAlerts = remember(
-        alerts,
-        userLocation,
-        maximumDistanceMiles
+        alerts, userLocation, maximumDistanceMiles
     ) {
         val location = userLocation
 
@@ -187,8 +183,7 @@ fun CommunityContent(
             alert.copy(
                 distanceMiles = location?.let {
                     calculateAlertDistanceMiles(it, alert)
-                }
-            )
+                })
         }
 
         if (maximumDistanceMiles == null) {
@@ -217,10 +212,8 @@ fun CommunityContent(
                     val idToken = user.getIdToken(false).await().token
                         ?: throw Exception("Unable to retrieve Firebase token")
 
-                    val connection = (
-                            URL("https://wanderspectra-alerts.destin-champlin.workers.dev/get-emergency-profile")
-                                .openConnection() as HttpURLConnection
-                            )
+                    val connection =
+                        (URL("https://wanderspectra-alerts.destin-champlin.workers.dev/get-emergency-profile").openConnection() as HttpURLConnection)
 
                     try {
                         connection.requestMethod = "POST"
@@ -230,9 +223,7 @@ fun CommunityContent(
                         connection.readTimeout = 15000
                         connection.doOutput = true
 
-                        val requestBody = JSONObject()
-                            .put("alertId", alert.id)
-                            .toString()
+                        val requestBody = JSONObject().put("alertId", alert.id).toString()
 
                         withContext(Dispatchers.IO) {
                             connection.outputStream.use {
@@ -284,8 +275,7 @@ fun CommunityContent(
             when {
                 profileLoading -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = PrimaryBlue)
                     }
@@ -299,23 +289,12 @@ fun CommunityContent(
                             text = "Unable to load Emergency Profile: $profileError",
                             color = PrimaryBlue
                         )
-
-                        TextButton(
-                            onClick = {
-                                showingEmergencyProfile = false
-                            }
-                        ) {
-                            Text("Back")
-                        }
                     }
                 }
 
                 else -> {
                     EmergencyProfileContent(
-                        profile = emergencyProfile,
-                        onBack = {
-                            showingEmergencyProfile = false
-                        }
+                        profile = emergencyProfile
                     )
                 }
             }
@@ -323,31 +302,21 @@ fun CommunityContent(
         } else if (showingSightingForm) {
             SightingReportScreen(
                 alert = alert,
-                onCancel = {
-                    showingSightingForm = false
-                },
+                submitting = sightingSubmitting,
+                onSubmittingChanged = { sightingSubmitting = it },
                 onSubmitted = {
                     showingSightingForm = false
                     selectedAlert = null
-
                 }
             )
         } else {
-            CommunityAlertDetailScreen(
-                alert = alert,
-                onBack = {
-                    selectedAlert = null
-                },
-                onReportSighting = {
-                    showingSightingForm = true
-                },
-                onViewChildProfile = {
-                    showingEmergencyProfile = true
-                },
-                onSightingBackHandlerChanged = { handler ->
-                    sightingBackHandler = handler
-                }
-            )
+            CommunityAlertDetailScreen(alert = alert, onReportSighting = {
+                showingSightingForm = true
+            }, onViewChildProfile = {
+                showingEmergencyProfile = true
+            }, onSightingBackHandlerChanged = { handler ->
+                sightingBackHandler = handler
+            })
         }
 
         return
@@ -376,8 +345,7 @@ fun CommunityContent(
                 shape = RoundedCornerShape(6.dp),
                 border = BorderStroke(1.dp, PrimaryBlue),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = PrimaryBlue,
-                    containerColor = Color(0xFFF4F1E8)
+                    contentColor = PrimaryBlue, containerColor = Color(0xFFF4F1E8)
                 )
             ) {
                 Text(
@@ -388,33 +356,27 @@ fun CommunityContent(
                 )
 
                 Text(
-                    text = "▼",
-                    fontSize = 14.sp
+                    text = "▼", fontSize = 14.sp
                 )
             }
 
             DropdownMenu(
-                expanded = distanceDropdownExpanded,
-                onDismissRequest = {
+                expanded = distanceDropdownExpanded, onDismissRequest = {
                     distanceDropdownExpanded = false
-                },
-                modifier = Modifier.fillMaxWidth(0.85f)
+                }, modifier = Modifier.fillMaxWidth(0.85f)
             ) {
                 distanceOptions.forEach { option ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = option,
-                                fontFamily = Salsa,
-                                fontSize = 18.sp,
-                                color = PrimaryBlue
-                            )
-                        },
-                        onClick = {
-                            selectedDistanceFilter = option
-                            distanceDropdownExpanded = false
-                        }
-                    )
+                    DropdownMenuItem(text = {
+                        Text(
+                            text = option,
+                            fontFamily = Salsa,
+                            fontSize = 18.sp,
+                            color = PrimaryBlue
+                        )
+                    }, onClick = {
+                        selectedDistanceFilter = option
+                        distanceDropdownExpanded = false
+                    })
                 }
             }
         }
@@ -427,8 +389,7 @@ fun CommunityContent(
 
             errorMessage != null -> {
                 Text(
-                    text = "Unable to load community alerts:\n$errorMessage",
-                    color = PrimaryBlue
+                    text = "Unable to load community alerts:\n$errorMessage", color = PrimaryBlue
                 )
             }
 
@@ -447,8 +408,7 @@ fun CommunityContent(
 
             filteredAlerts.isEmpty() -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (maximumDistanceMiles == null) {
@@ -470,11 +430,9 @@ fun CommunityContent(
                 ) {
                     items(filteredAlerts, key = { it.id }) { alert ->
                         CommunityAlertCard(
-                            alert = alert,
-                            onClick = {
+                            alert = alert, onClick = {
                                 selectedAlert = alert
-                            }
-                        )
+                            })
                     }
                 }
             }
@@ -483,24 +441,19 @@ fun CommunityContent(
 }
 
 @Composable
-fun CommunityAlertCard(
-    alert: CommunityAlert,
-    onClick: () -> Unit = {}
+private fun CommunityAlertCard(
+    alert: CommunityAlert, onClick: () -> Unit = {}
 ) {
     val isActive = alert.status == "ACTIVE"
     val context = LocalContext.current
 
 
-    val publicLocation = if (
-        alert.latitude != null &&
-        alert.longitude != null &&
-        alert.latitude in -90.0..90.0 &&
-        alert.longitude in -180.0..180.0
-    ) {
-        LatLng(alert.latitude, alert.longitude)
-    } else {
-        null
-    }
+    val publicLocation =
+        if (alert.latitude != null && alert.longitude != null && alert.latitude in -90.0..90.0 && alert.longitude in -180.0..180.0) {
+            LatLng(alert.latitude, alert.longitude)
+        } else {
+            null
+        }
 
 
     var publicLocationAddress by remember(publicLocation) {
@@ -508,28 +461,24 @@ fun CommunityAlertCard(
     }
 
     LaunchedEffect(publicLocation) {
-        val location = publicLocation
-
-        if (location == null) {
+        if (publicLocation == null) {
             publicLocationAddress = "Location unavailable"
             return@LaunchedEffect
         }
-
-        publicLocationAddress = "Loading location..."
 
         publicLocationAddress = withContext(Dispatchers.IO) {
             try {
                 @Suppress("DEPRECATION")
                 Geocoder(context, Locale.getDefault())
                     .getFromLocation(
-                        location.latitude,
-                        location.longitude,
+                        publicLocation.latitude,
+                        publicLocation.longitude,
                         1
                     )
                     ?.firstOrNull()
                     ?.getAddressLine(0)
                     ?: "Location unavailable"
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 "Location unavailable"
             }
         }
@@ -542,9 +491,7 @@ fun CommunityAlertCard(
     }
 
     val elapsedTime = alert.createdAt?.let { timestamp ->
-        val elapsedMillis = (
-                System.currentTimeMillis() - timestamp.toDate().time
-                ).coerceAtLeast(0L)
+        val elapsedMillis = (System.currentTimeMillis() - timestamp.toDate().time).coerceAtLeast(0L)
 
         val minutes = TimeUnit.MILLISECONDS.toMinutes(elapsedMillis)
         val hours = TimeUnit.MILLISECONDS.toHours(elapsedMillis)
@@ -570,13 +517,10 @@ fun CommunityAlertCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
+                .padding(12.dp), verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = "●",
-                color = alertColor,
-                fontSize = 18.sp
+                text = "●", color = alertColor, fontSize = 18.sp
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -589,10 +533,7 @@ fun CommunityAlertCard(
                         "ACTIVE ALERT"
                     } else {
                         "FOUND SAFE"
-                    },
-                    color = alertColor,
-                    fontFamily = Salsa,
-                    fontSize = 18.sp
+                    }, color = alertColor, fontFamily = Salsa, fontSize = 18.sp
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -602,16 +543,11 @@ fun CommunityAlertCard(
                 Text(
                     text = if (distanceMiles != null) {
                         String.format(
-                            Locale.US,
-                            "%.1f Miles Away",
-                            distanceMiles
+                            Locale.US, "%.1f Miles Away", distanceMiles
                         )
                     } else {
                         "Distance Unavailable"
-                    },
-                    color = PrimaryBlue,
-                    fontFamily = Salsa,
-                    fontSize = 16.sp
+                    }, color = PrimaryBlue, fontFamily = Salsa, fontSize = 16.sp
                 )
 
                 Text(
@@ -619,10 +555,7 @@ fun CommunityAlertCard(
                         "Child last seen near"
                     } else {
                         "Child was found safe"
-                    },
-                    color = PrimaryBlue,
-                    fontFamily = Salsa,
-                    fontSize = 16.sp
+                    }, color = PrimaryBlue, fontFamily = Salsa, fontSize = 16.sp
                 )
 
                 if (isActive) {
@@ -660,8 +593,7 @@ fun CommunityAlertCard(
 }
 
 private fun calculateAlertDistanceMiles(
-    userLocation: LatLng,
-    alert: CommunityAlert
+    userLocation: LatLng, alert: CommunityAlert
 ): Double? {
     val latitude = if (alert.status == "RESOLVED") {
         alert.approximateLatitude
@@ -675,20 +607,14 @@ private fun calculateAlertDistanceMiles(
         alert.longitude
     } ?: return null
 
-    if (latitude !in -90.0..90.0 ||
-        longitude !in -180.0..180.0
-    ) {
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
         return null
     }
 
     val results = FloatArray(1)
 
     Location.distanceBetween(
-        userLocation.latitude,
-        userLocation.longitude,
-        latitude,
-        longitude,
-        results
+        userLocation.latitude, userLocation.longitude, latitude, longitude, results
     )
 
     return results[0].toDouble() / 1609.344

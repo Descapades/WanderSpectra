@@ -11,7 +11,7 @@ object CloudinaryManager {
     private const val CLOUD_NAME = "kys4jn25"
     private const val UPLOAD_PRESET = "wanderspectra_child_profiles"
 
-    fun initialize(context: Context) {
+    private fun initialize(context: Context) {
         val config = mapOf(
             "cloud_name" to CLOUD_NAME
         )
@@ -24,31 +24,22 @@ object CloudinaryManager {
     }
 
     fun uploadChildPhoto(
-        context: Context,
-        photoUri: Uri,
-        onSuccess: (String) -> Unit,
-        onFailure: (String) -> Unit
+        context: Context, photoUri: Uri, onSuccess: (String) -> Unit, onFailure: (String) -> Unit
     ) {
         initialize(context)
 
-        MediaManager.get()
-            .upload(photoUri)
-            .unsigned(UPLOAD_PRESET)
+        MediaManager.get().upload(photoUri).unsigned(UPLOAD_PRESET)
             .callback(object : UploadCallback {
 
-                override fun onStart(requestId: String) {
-                }
+                override fun onStart(requestId: String) {}
 
                 override fun onProgress(
-                    requestId: String,
-                    bytes: Long,
-                    totalBytes: Long
+                    requestId: String, bytes: Long, totalBytes: Long
                 ) {
                 }
 
                 override fun onSuccess(
-                    requestId: String,
-                    resultData: Map<*, *>
+                    requestId: String, resultData: Map<*, *>
                 ) {
                     val secureUrl = resultData["secure_url"] as? String
 
@@ -60,18 +51,15 @@ object CloudinaryManager {
                 }
 
                 override fun onError(
-                    requestId: String,
-                    error: ErrorInfo
+                    requestId: String, error: ErrorInfo
                 ) {
                     onFailure(error.description)
                 }
 
                 override fun onReschedule(
-                    requestId: String,
-                    error: ErrorInfo
+                    requestId: String, error: ErrorInfo
                 ) {
                 }
-            })
-            .dispatch()
+            }).dispatch()
     }
 }

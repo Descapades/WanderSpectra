@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("com.google.gms.google-services")
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -53,7 +53,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.compose.foundation.layout)
-    implementation(libs.foundation)
     testImplementation(libs.junit)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     androidTestImplementation(libs.androidx.junit)
@@ -66,7 +65,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
-    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation(libs.androidx.core.splashscreen)
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
@@ -77,8 +76,6 @@ dependencies {
     implementation(libs.play.services.wearable)
     implementation(libs.play.services.location)
     implementation("com.google.maps.android:maps-compose:6.4.1")
-    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.zxing:core:3.5.3")
-    testImplementation("junit:junit:4.13.2")
 
 }

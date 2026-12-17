@@ -19,7 +19,8 @@ object CaregiverNotificationManager {
 
     const val CHANNEL_ID = "caregiver_alerts_channel"
     const val CHANNEL_NAME = "Caregiver Safety Alerts"
-    const val CHANNEL_DESCRIPTION = "Urgent alerts for child location, safe zones, and emergency updates"
+    const val CHANNEL_DESCRIPTION =
+        "Urgent alerts for child location, safe zones, and emergency updates"
     const val NOTIFICATION_ID = 1001
 
 
@@ -56,12 +57,9 @@ object CaregiverNotificationManager {
         }
     }
 
-
     @SuppressLint("MissingPermission")
     fun sendCaregiverNotification(
-        context: Context,
-        title: String = "WanderSpectra Caregiver Alert",
-        message: String = "Caregiver notifications are active! You will receive urgent child safety updates here.",
+        context: Context, title: String, message: String
     ): Boolean {
         if (!hasNotificationPermission(context)) {
             return false
@@ -71,12 +69,10 @@ object CaregiverNotificationManager {
             createNotificationChannel(context)
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.wanderspectra_logo)
-                .setContentTitle(title)
+                .setSmallIcon(R.drawable.wanderspectra_logo).setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
 
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
             true
@@ -110,7 +106,6 @@ object CaregiverNotificationManager {
 }
 
 
-
 object CaregiverNotificationPreferences {
 
     private const val PREFS_NAME = "caregiver_notification_preferences"
@@ -118,35 +113,28 @@ object CaregiverNotificationPreferences {
         val caregiverId = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
 
         return context.getSharedPreferences(
-            "${PREFS_NAME}_$caregiverId",
-            Context.MODE_PRIVATE
+            "${PREFS_NAME}_$caregiverId", Context.MODE_PRIVATE
         )
     }
+
     private const val KEY_SAFE_ZONE_EXIT = "safe_zone_exit_enabled"
     private const val KEY_WEARABLE_DISCONNECTED = "wearable_disconnected_enabled"
     private const val KEY_LOW_BATTERY = "low_battery_alert_enabled"
     private const val KEY_LOW_BATTERY_NOTIFIED = "low_battery_notified_"
     private const val KEY_SAFETY_CIRCLE_UPDATES = "safety_circle_updates_enabled"
     private const val KEY_COMMUNITY_SIGHTINGS = "community_sightings_enabled"
-    private const val KEY_SOUND = "sound_enabled"
-    private const val KEY_VIBRATION = "vibration_enabled"
 
     private fun getPreference(context: Context, key: String): Boolean {
         return getPreferences(context).getBoolean(key, true)
     }
 
     private fun setPreference(
-        context: Context,
-        key: String,
-        enabled: Boolean
+        context: Context, key: String, enabled: Boolean
     ) {
-        getPreferences(context).edit()
-            .putBoolean(key, enabled)
-            .apply()
+        getPreferences(context).edit().putBoolean(key, enabled).apply()
     }
 
-    fun isSafeZoneExitEnabled(context: Context) =
-        getPreference(context, KEY_SAFE_ZONE_EXIT)
+    fun isSafeZoneExitEnabled(context: Context) = getPreference(context, KEY_SAFE_ZONE_EXIT)
 
     fun setSafeZoneExitEnabled(context: Context, enabled: Boolean) =
         setPreference(context, KEY_SAFE_ZONE_EXIT, enabled)
@@ -157,8 +145,7 @@ object CaregiverNotificationPreferences {
     fun setWearableDisconnectedEnabled(context: Context, enabled: Boolean) =
         setPreference(context, KEY_WEARABLE_DISCONNECTED, enabled)
 
-    fun isLowBatteryAlertEnabled(context: Context) =
-        getPreference(context, KEY_LOW_BATTERY)
+    fun isLowBatteryAlertEnabled(context: Context) = getPreference(context, KEY_LOW_BATTERY)
 
     fun setLowBatteryAlertEnabled(context: Context, enabled: Boolean) =
         setPreference(context, KEY_LOW_BATTERY, enabled)
@@ -175,35 +162,16 @@ object CaregiverNotificationPreferences {
     fun setCommunitySightingsEnabled(context: Context, enabled: Boolean) =
         setPreference(context, KEY_COMMUNITY_SIGHTINGS, enabled)
 
-    fun isSoundEnabled(context: Context) =
-        getPreference(context, KEY_SOUND)
-
-    fun setSoundEnabled(context: Context, enabled: Boolean) =
-        setPreference(context, KEY_SOUND, enabled)
-
-    fun isVibrationEnabled(context: Context) =
-        getPreference(context, KEY_VIBRATION)
-
-    fun setVibrationEnabled(context: Context, enabled: Boolean) =
-        setPreference(context, KEY_VIBRATION, enabled)
-
-
     fun hasLowBatteryNotificationBeenSent(
-        context: Context,
-        childId: String
+        context: Context, childId: String
     ): Boolean {
-        return getPreferences(context)
-            .getBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, false)
+        return getPreferences(context).getBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, false)
     }
 
     fun setLowBatteryNotificationSent(
-        context: Context,
-        childId: String,
-        sent: Boolean
+        context: Context, childId: String, sent: Boolean
     ) {
-        getPreferences(context).edit()
-            .putBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, sent)
-            .apply()
+        getPreferences(context).edit().putBoolean(KEY_LOW_BATTERY_NOTIFIED + childId, sent).apply()
     }
 
 }

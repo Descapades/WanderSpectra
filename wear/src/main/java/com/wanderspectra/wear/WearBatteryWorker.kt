@@ -5,6 +5,7 @@ import android.os.BatteryManager
 import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import org.json.JSONObject
 
@@ -15,6 +16,7 @@ class WearBatteryWorker(
 
     companion object {
         private const val TAG = "WearBatteryWorker"
+        private const val BATTERY_STATUS_PATH = "/wanderspectra/battery/status"
     }
 
     override fun doWork(): Result {
@@ -54,10 +56,10 @@ class WearBatteryWorker(
         }
 
         return try {
-            com.google.android.gms.tasks.Tasks.await(
+            Tasks.await(
                 Wearable.getMessageClient(context).sendMessage(
                     caregiverNodeId,
-                    "/wanderspectra/battery/status",
+                    BATTERY_STATUS_PATH,
                     payload.toString().toByteArray(Charsets.UTF_8)
                 )
             )

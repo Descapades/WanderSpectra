@@ -1,4 +1,3 @@
-
 package com.wanderspectra.app
 
 import androidx.compose.foundation.BorderStroke
@@ -39,10 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +53,8 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
@@ -65,20 +64,14 @@ import java.util.Date
 import java.util.Locale
 
 
-private val SightingBlue = Color(0xFF4681B2)
-private val SightingDarkBlue = Color(0xFF194F79)
-private val SightingRed = Color(0xFFC34A5B)
-private val SightingButtonPink = Color(0xFFE5A1A7)
-
 @Composable
 fun SightingReportScreen(
     alert: CommunityAlert,
-    onCancel: () -> Unit,
+    submitting: Boolean,
+    onSubmittingChanged: (Boolean) -> Unit,
     onSubmitted: () -> Unit
 ) {
     val repository = remember { SightingReportRepository() }
-    val context = LocalContext.current
-    val wearableRepository = remember { WearableRepository(context.applicationContext) }
     var selectedLocation by remember { mutableStateOf<LatLng?>(null) }
     var selectedTime by remember { mutableStateOf("Just Now") }
     var customHour by remember { mutableStateOf("") }
@@ -87,21 +80,23 @@ fun SightingReportScreen(
     var direction by remember { mutableStateOf("") }
     var directionExpanded by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf("") }
-    var submitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
     val cameraPositionState = rememberCameraPositionState()
+    val sightingFieldTextStyle = LocalTextStyle.current.copy(
+        fontFamily = Salsa,
+        color = SecondaryBlue
+    )
+    val timeKeyboardOptions = KeyboardOptions(
+        keyboardType = KeyboardType.Number
+    )
+    val roundedShape = RoundedCornerShape(10.dp)
 
 
 
     LaunchedEffect(alert.id) {
         val latitude = alert.latitude
         val longitude = alert.longitude
-
-        android.util.Log.d(
-            "SightingReport",
-            "Alert ID: ${alert.id}, latitude: $latitude, longitude: $longitude"
-        )
 
         if (
             latitude != null &&
@@ -133,7 +128,7 @@ fun SightingReportScreen(
             text = "Report Sighting",
             fontFamily = TanSongbird,
             fontSize = 20.sp,
-            color = SightingRed,
+            color = EmergencyRed,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
@@ -155,7 +150,7 @@ fun SightingReportScreen(
             text = "Where did you see ${alert.childName}?",
             fontFamily = Salsa,
             fontSize = 24.sp,
-            color = SightingDarkBlue
+            color = SecondaryBlue
         )
 
         Spacer(Modifier.height(12.dp))
@@ -165,7 +160,7 @@ fun SightingReportScreen(
                 .fillMaxWidth()
                 .height(300.dp),
             shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, SightingBlue)
+            border = BorderStroke(1.dp, PrimaryBlue)
         ) {
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
@@ -193,7 +188,7 @@ fun SightingReportScreen(
                 )
             } ?: "Tap the map to select the sighting location.",
             fontFamily = Salsa,
-            color = SightingBlue,
+            color = PrimaryBlue,
             fontSize = 14.sp
         )
 
@@ -203,7 +198,7 @@ fun SightingReportScreen(
             text = "When did you see them?",
             fontFamily = Salsa,
             fontSize = 24.sp,
-            color = SightingDarkBlue
+            color = SecondaryBlue
         )
 
         Spacer(Modifier.height(8.dp))
@@ -227,8 +222,8 @@ fun SightingReportScreen(
                     selected = selectedTime == option,
                     onClick = { selectedTime = option },
                     colors = RadioButtonDefaults.colors(
-                        selectedColor = SightingDarkBlue,
-                        unselectedColor = SightingDarkBlue
+                        selectedColor = SecondaryBlue,
+                        unselectedColor = SecondaryBlue
                     )
                 )
 
@@ -242,7 +237,7 @@ fun SightingReportScreen(
                     },
                     fontFamily = Salsa,
                     fontSize = 16.sp,
-                    color = SightingDarkBlue
+                    color = SecondaryBlue
                 )
             }
         }
@@ -265,20 +260,15 @@ fun SightingReportScreen(
                         }
                     },
                     label = {
-                        Text("Hour", fontFamily = Salsa, color = SightingDarkBlue)
+                        Text("Hour", fontFamily = Salsa, color = SecondaryBlue)
                     },
-                    textStyle = LocalTextStyle.current.copy(
-                        fontFamily = Salsa,
-                        color = SightingDarkBlue
-                    ),
+                    textStyle = sightingFieldTextStyle,
                     modifier = Modifier.width(82.dp),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number
-                    )
+                    keyboardOptions = timeKeyboardOptions
                 )
 
-                Text(":", fontSize = 22.sp, color = SightingDarkBlue)
+                Text(":", fontSize = 22.sp, color = SecondaryBlue)
 
                 OutlinedTextField(
                     value = customMinute,
@@ -288,17 +278,12 @@ fun SightingReportScreen(
                         }
                     },
                     label = {
-                        Text("Min", fontFamily = Salsa, color = SightingDarkBlue)
+                        Text("Min", fontFamily = Salsa, color = SecondaryBlue)
                     },
-                    textStyle = LocalTextStyle.current.copy(
-                        fontFamily = Salsa,
-                        color = SightingDarkBlue
-                    ),
+                    textStyle = sightingFieldTextStyle,
                     modifier = Modifier.width(82.dp),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number
-                    )
+                    keyboardOptions = timeKeyboardOptions
                 )
 
                 Column {
@@ -310,9 +295,9 @@ fun SightingReportScreen(
                             Text(
                                 text = option,
                                 color = if (customAmPm == option) {
-                                    SightingDarkBlue
+                                    SecondaryBlue
                                 } else {
-                                    SightingBlue
+                                    PrimaryBlue
                                 },
                                 fontWeight = if (customAmPm == option) {
                                     FontWeight.Bold
@@ -333,7 +318,7 @@ fun SightingReportScreen(
             fontFamily = Salsa,
             fontSize = 24.sp,
             lineHeight = 29.sp,
-            color = SightingDarkBlue
+            color = SecondaryBlue
         )
 
         Spacer(Modifier.height(12.dp))
@@ -348,41 +333,35 @@ fun SightingReportScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
-                shape = RoundedCornerShape(
-                    topStart = 12.dp,
-                    topEnd = 12.dp,
-                    bottomStart = 12.dp,
-                    bottomEnd = 12.dp
-                ),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = SightingBlue
+                    containerColor = PrimaryBlue
                 )
             ) {
                 Text(
                     text = direction.ifBlank { "Direction" },
                     fontFamily = Salsa,
                     fontSize = 18.sp,
-                    color = SightingDarkBlue,
+                    color = SecondaryBlue,
                     modifier = Modifier.weight(1f)
                 )
 
-                Text("▼", color = SightingDarkBlue)
+                Text("▼", color = SecondaryBlue)
             }
 
             DropdownMenu(
                 expanded = directionExpanded,
                 onDismissRequest = { directionExpanded = false },
-                containerColor = Color(0xFF9BBACA)
+                containerColor = ButtonBlue
             ) {
-                listOf("North", "South", "East", "West").forEach {
-                        option ->
+                listOf("North", "South", "East", "West").forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Text(
                                 text = option,
                                 fontFamily = Salsa,
                                 fontSize = 18.sp,
-                                color = SightingDarkBlue
+                                color = SecondaryBlue
                             )
                         },
                         onClick = {
@@ -400,7 +379,7 @@ fun SightingReportScreen(
             text = "Sighting Details",
             fontFamily = Salsa,
             fontSize = 24.sp,
-            color = SightingDarkBlue
+            color = SecondaryBlue
         )
 
         Spacer(Modifier.height(8.dp))
@@ -408,28 +387,25 @@ fun SightingReportScreen(
         OutlinedTextField(
             value = details,
             onValueChange = { details = it },
-            textStyle = LocalTextStyle.current.copy(
-                fontFamily = Salsa,
-                color = SightingDarkBlue
-            ),
+            textStyle = sightingFieldTextStyle,
             placeholder = {
                 Text(
                     text = "Add any helpful details...",
                     fontFamily = Salsa,
-                    color = SightingBlue
+                    color = PrimaryBlue
                 )
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 170.dp)
                 .semantics { contentDescription = "Sighting details" },
-            shape = RoundedCornerShape(10.dp),
+            shape = roundedShape,
             maxLines = 6,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = SightingBlue,
-                unfocusedBorderColor = SightingBlue,
-                focusedTextColor = SightingDarkBlue,
-                unfocusedTextColor = SightingDarkBlue,
+                focusedBorderColor = PrimaryBlue,
+                unfocusedBorderColor = PrimaryBlue,
+                focusedTextColor = SecondaryBlue,
+                unfocusedTextColor = SecondaryBlue,
             )
         )
 
@@ -438,7 +414,7 @@ fun SightingReportScreen(
 
             Text(
                 text = errorMessage,
-                color = SightingRed,
+                color = EmergencyRed,
                 fontFamily = Salsa
             )
         }
@@ -509,7 +485,7 @@ fun SightingReportScreen(
 
                     else -> {
                         errorMessage = ""
-                        submitting = true
+                        onSubmittingChanged(true)
 
                         val report = SightingReport(
                             communityAlertId = alert.id,
@@ -521,7 +497,7 @@ fun SightingReportScreen(
                         )
 
                         repository.submitReport(report) { success, message ->
-                            submitting = false
+                            onSubmittingChanged(false)
 
                             if (success) {
                                 onSubmitted()
@@ -537,7 +513,7 @@ fun SightingReportScreen(
                 .fillMaxWidth(0.78f)
                 .height(54.dp)
                 .align(Alignment.CenterHorizontally),
-            shape = RoundedCornerShape(10.dp),
+            shape = roundedShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue
             ),
@@ -552,29 +528,6 @@ fun SightingReportScreen(
                 fontFamily = Salsa,
                 fontSize = 20.sp,
                 color = SecondaryBlue
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Button(
-            onClick = onCancel,
-            enabled = !submitting,
-            modifier = Modifier
-                .fillMaxWidth(0.78f)
-                .height(54.dp)
-                .align(Alignment.CenterHorizontally),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SightingButtonPink
-            ),
-            border = BorderStroke(1.dp, SecondaryRed)
-        ) {
-            Text(
-                text = "Cancel",
-                fontFamily = Salsa,
-                fontSize = 20.sp,
-                color = SecondaryRed
             )
         }
 

@@ -1,5 +1,8 @@
 package com.wanderspectra.app
 
+import android.util.Log
+import android.util.Patterns
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -76,24 +78,32 @@ fun LoginScreen(
     onCreateAccountClick: () -> Unit,
     onLoginSuccess: () -> Unit
 ) {
-
-    val backgroundCream = Color(0xFFEEE9D5)
-    val primaryBlue = Color(0xFF4681B2)
-    val emergencyRed = Color(0xFFC34A5B)
-
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loginMessage by remember { mutableStateOf<String?>(null) }
     var isLoggingIn by remember { mutableStateOf(false) }
-
     val auth = FirebaseAuth.getInstance()
     val context = LocalContext.current
     val credentialManager = CredentialManager.create(context)
     val coroutineScope = rememberCoroutineScope()
+    val loginFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = SecondaryBlue,
+        unfocusedTextColor = SecondaryBlue,
+        focusedBorderColor = PrimaryBlue,
+        unfocusedBorderColor = PrimaryBlue,
+        focusedContainerColor = CardCream,
+        unfocusedContainerColor = CardCream
+    )
+    val socialLoginButtonColors = ButtonDefaults.buttonColors(
+        containerColor = CardCream,
+        contentColor = SecondaryBlue
+    )
+    val socialLoginButtonPadding = PaddingValues(
+        horizontal = 14.dp,
+        vertical = 0.dp
+    )
+    val loginButtonShape = RoundedCornerShape(10.dp)
 
-    fun handleSuccessfulLogin() {
-        onLoginSuccess()
-    }
 
     fun signInCaregiver() {
         loginMessage = null
@@ -103,7 +113,7 @@ fun LoginScreen(
                 loginMessage = "Please enter your email address."
             }
 
-            !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
+            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
                 loginMessage = "Please enter a valid email address."
             }
 
@@ -123,21 +133,16 @@ fun LoginScreen(
                     if (task.isSuccessful) {
                         loginMessage = null
                         CaregiverRepository().registerCaregiverNotificationToken(
-                            onSuccess = {
-                                android.util.Log.i(
-                                    "CaregiverFCM",
-                                    "Caregiver notification token registered successfully."
-                                )
-                            },
+                            onSuccess = {},
                             onFailure = { exception ->
-                                android.util.Log.e(
+                                Log.e(
                                     "CaregiverFCM",
                                     "Failed to register caregiver notification token.",
                                     exception
                                 )
                             }
                         )
-                        handleSuccessfulLogin()
+                        onLoginSuccess()
                     } else {
                         loginMessage = "Invalid email or password."
                     }
@@ -184,7 +189,7 @@ fun LoginScreen(
                         .addOnCompleteListener { task ->
                             if (task.isSuccessful) {
                                 loginMessage = null
-                                handleSuccessfulLogin()
+                                onLoginSuccess()
                             } else {
                                 loginMessage =
                                     "Google sign in failed. Please try again."
@@ -195,10 +200,10 @@ fun LoginScreen(
                         "Google sign in failed. Please try again."
                 }
 
-            } catch (e: GetCredentialException) {
+            } catch (_: GetCredentialException) {
                 loginMessage =
                     "Google sign in was cancelled or could not be completed."
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 loginMessage =
                     "Google sign in failed. Please try again."
             }
@@ -212,7 +217,7 @@ fun LoginScreen(
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) {
                     loginMessage = null
-                    handleSuccessfulLogin()
+                    onLoginSuccess()
                 } else {
                     loginMessage =
                         "Facebook sign in failed. Please try again."
@@ -242,7 +247,7 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundCream)
+            .background(BackgroundCream)
     ) {
 
         Row(
@@ -258,14 +263,14 @@ fun LoginScreen(
 
             Text(
                 text = "Wander",
-                color = emergencyRed,
+                color = EmergencyRed,
                 fontFamily = TanSongbird,
                 fontSize = 22.sp
             )
 
             Text(
                 text = "Spectra",
-                color = primaryBlue,
+                color = PrimaryBlue,
                 fontFamily = TanSongbird,
                 fontSize = 22.sp
             )
@@ -369,26 +374,18 @@ fun LoginScreen(
                     modifier = Modifier.height(28.dp)
                 )
                 Button(
-                    onClick = {
-                        signInWithGoogle()
-                    },
+                    onClick = ::signInWithGoogle,
                     modifier = Modifier
                         .width(230.dp)
                         .height(48.dp)
                         .border(
                             width = 1.dp,
                             color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = loginButtonShape
                         ),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CardCream,
-                        contentColor = SecondaryBlue
-                    ),
-                    contentPadding = PaddingValues(
-                        horizontal = 14.dp,
-                        vertical = 0.dp
-                    )
+                    shape = loginButtonShape,
+                    colors = socialLoginButtonColors,
+                    contentPadding = socialLoginButtonPadding
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -397,8 +394,7 @@ fun LoginScreen(
                         Text(
                             text = "Log in with Google        ",
                             fontFamily = Salsa,
-                            fontSize = 14.sp,
-                            color = SecondaryBlue
+                            fontSize = 14.sp
                         )
 
                         Image(
@@ -415,7 +411,7 @@ fun LoginScreen(
                 Button(
                     onClick = {
                         LoginManager.getInstance().logInWithReadPermissions(
-                            context as androidx.activity.ComponentActivity,
+                            context as ComponentActivity,
                             callbackManager,
                             listOf("email", "public_profile")
                         )
@@ -426,17 +422,11 @@ fun LoginScreen(
                         .border(
                             width = 1.dp,
                             color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = loginButtonShape
                         ),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CardCream,
-                        contentColor = SecondaryBlue
-                    ),
-                    contentPadding = PaddingValues(
-                        horizontal = 14.dp,
-                        vertical = 0.dp
-                    )
+                    shape = loginButtonShape,
+                    colors = socialLoginButtonColors,
+                    contentPadding = socialLoginButtonPadding
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -445,8 +435,7 @@ fun LoginScreen(
                         Text(
                             text = "Log in with Facebook        ",
                             fontFamily = Salsa,
-                            fontSize = 14.sp,
-                            color = SecondaryBlue
+                            fontSize = 14.sp
                         )
 
                         Image(
@@ -473,7 +462,7 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Enter Username/Email",
+                    text = "Enter Email",
                     modifier = Modifier
                         .width(230.dp),
                     color = SecondaryBlue,
@@ -491,7 +480,7 @@ fun LoginScreen(
                         .width(230.dp),
                     placeholder = {
                         Text(
-                            text = "username",
+                            text = "email",
                             fontFamily = Salsa,
                             fontSize = 12.sp,
                             color = SecondaryBlue
@@ -502,14 +491,7 @@ fun LoginScreen(
                         keyboardType = KeyboardType.Email
                     ),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = SecondaryBlue,
-                        unfocusedTextColor = SecondaryBlue,
-                        focusedBorderColor = PrimaryBlue,
-                        unfocusedBorderColor = PrimaryBlue,
-                        focusedContainerColor = CardCream,
-                        unfocusedContainerColor = CardCream
-                    )
+                    colors = loginFieldColors
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -545,14 +527,7 @@ fun LoginScreen(
                     ),
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = SecondaryBlue,
-                        unfocusedTextColor = SecondaryBlue,
-                        focusedBorderColor = PrimaryBlue,
-                        unfocusedBorderColor = PrimaryBlue,
-                        focusedContainerColor = CardCream,
-                        unfocusedContainerColor = CardCream
-                    )
+                    colors = loginFieldColors
                 )
                 Spacer(modifier = Modifier.height(18.dp))
 
@@ -570,9 +545,7 @@ fun LoginScreen(
                 }
 
                 Button(
-                    onClick = {
-                        signInCaregiver()
-                    },
+                    onClick = ::signInCaregiver,
                     enabled = !isLoggingIn,
                     modifier = Modifier
                         .width(230.dp)
@@ -580,9 +553,9 @@ fun LoginScreen(
                         .border(
                             width = 1.dp,
                             color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = loginButtonShape
                         ),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = loginButtonShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ButtonBlue,
                         contentColor = SecondaryBlue
@@ -591,8 +564,7 @@ fun LoginScreen(
                     Text(
                         text = "Log In",
                         fontFamily = Salsa,
-                        fontSize = 16.sp,
-                        color = SecondaryBlue
+                        fontSize = 16.sp
                     )
                 }
                 Spacer(modifier = Modifier.height(18.dp))
@@ -614,9 +586,9 @@ fun LoginScreen(
                         .border(
                             width = 1.dp,
                             color = SecondaryRed,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = loginButtonShape
                         ),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = loginButtonShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ButtonRed,
                         contentColor = SecondaryRed
@@ -625,8 +597,7 @@ fun LoginScreen(
                     Text(
                         text = "Create Account",
                         fontFamily = Salsa,
-                        fontSize = 16.sp,
-                        color = SecondaryRed
+                        fontSize = 16.sp
                     )
                 }
             }

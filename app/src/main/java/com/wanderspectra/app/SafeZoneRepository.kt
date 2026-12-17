@@ -1,49 +1,62 @@
 package com.wanderspectra.app
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 
 class SafeZoneRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-    fun save(zone: SafeZone, onDone: (Boolean, String) -> Unit) {
-        val caregiverId = FirebaseAuth.getInstance().currentUser?.uid
+    private val safeZonesCollection
+        get() = db.collection("safeZones")
 
-        if (caregiverId == null) {
-            onDone(false, "You must be signed in to save a Safe Zone.")
-            return
-        }
+    private fun zoneDocument(zoneId: String) =
+        safeZonesCollection.document(zoneId)
 
-        getLatest { existing ->
-            val data = hashMapOf(
-                "name" to zone.name,
-                "childId" to zone.childId,
-                "caregiverId" to caregiverId,
-                "radius" to zone.radius,
-                "monitoringEnabled" to zone.monitoringEnabled,
-                "lat" to zone.lat,
-                "lng" to zone.lng,
-                "savedAt" to System.currentTimeMillis()
-            )
+    private fun zoneFields(zone: SafeZone): Map<String, Any> =
+        mapOf(
+            "name" to zone.name,
+            "childId" to zone.childId,
+            "childMonitoring" to zone.childMonitoring,
+            "radius" to zone.radius,
+            "monitoringEnabled" to zone.monitoringEnabled,
+            "lat" to zone.lat,
+            "lng" to zone.lng,
+            "savedAt" to System.currentTimeMillis(),
+            "scheduleAlwaysOn" to zone.scheduleAlwaysOn,
+            "scheduleDays" to zone.scheduleDays,
+            "scheduleStart" to zone.scheduleStart,
+            "scheduleEnd" to zone.scheduleEnd
+        )
 
-            if (existing != null && existing.id.isNotBlank()) {
-                db.collection("safeZones")
-                    .document(existing.id)
-                    .set(data)
-                    .addOnSuccessListener { onDone(true, "Updated existing zone") }
-                    .addOnFailureListener { error ->
-                        onDone(false, error.message ?: "Update failed")
+    private fun readZone(document: DocumentSnapshot): SafeZone =
+        SafeZone(
+            id = document.id,
+            caregiverId = document.getString("caregiverId").orEmpty(),
+            name = document.getString("name").orEmpty(),
+            childId = document.getString("childId").orEmpty(),
+            radius = document.getLong("radius")?.toInt() ?: 500,
+            monitoringEnabled = document.getBoolean("monitoringEnabled") ?: true,
+            childMonitoring = (document.get("childMonitoring") as? Map<*, *>)
+                ?.entries
+                ?.mapNotNull { (key, value) ->
+                    if (key is String && value is Boolean) {
+                        key to value
+                    } else {
+                        null
                     }
-            } else {
-                db.collection("safeZones")
-                    .add(data)
-                    .addOnSuccessListener { onDone(true, "Saved to Firestore") }
-                    .addOnFailureListener { error ->
-                        onDone(false, error.message ?: "Save failed")
-                    }
-            }
-        }
-    }
+                }
+                ?.toMap()
+                ?: emptyMap(),
+            lat = document.getDouble("lat") ?: 0.0,
+            lng = document.getDouble("lng") ?: 0.0,
+            scheduleAlwaysOn = document.getBoolean("scheduleAlwaysOn") ?: true,
+            scheduleDays = (document.get("scheduleDays") as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?: emptyList(),
+            scheduleStart = document.getString("scheduleStart") ?: "08:00",
+            scheduleEnd = document.getString("scheduleEnd") ?: "20:00"
+        )
 
     fun create(
         zone: SafeZone,
@@ -56,23 +69,9 @@ class SafeZoneRepository(
             return
         }
 
-        val data = hashMapOf(
-            "name" to zone.name,
-            "childId" to zone.childId,
-            "childMonitoring" to zone.childMonitoring,
-            "caregiverId" to caregiverId,
-            "radius" to zone.radius,
-            "monitoringEnabled" to zone.monitoringEnabled,
-            "lat" to zone.lat,
-            "lng" to zone.lng,
-            "savedAt" to System.currentTimeMillis(),
-            "scheduleAlwaysOn" to zone.scheduleAlwaysOn,
-            "scheduleDays" to zone.scheduleDays,
-            "scheduleStart" to zone.scheduleStart,
-            "scheduleEnd" to zone.scheduleEnd,
-        )
+        val data = zoneFields(zone) + ("caregiverId" to caregiverId)
 
-        db.collection("safeZones")
+        safeZonesCollection
             .add(data)
             .addOnSuccessListener { documentReference ->
                 val savedZone = zone.copy(id = documentReference.id)
@@ -104,22 +103,9 @@ class SafeZoneRepository(
             return
         }
 
-        val updates = mapOf(
-            "name" to zone.name,
-            "childId" to zone.childId,
-            "childMonitoring" to zone.childMonitoring,
-            "radius" to zone.radius,
-            "monitoringEnabled" to zone.monitoringEnabled,
-            "lat" to zone.lat,
-            "lng" to zone.lng,
-            "savedAt" to System.currentTimeMillis(),
-            "scheduleAlwaysOn" to zone.scheduleAlwaysOn,
-            "scheduleDays" to zone.scheduleDays,
-            "scheduleStart" to zone.scheduleStart,
-            "scheduleEnd" to zone.scheduleEnd,
-        )
+        val updates = zoneFields(zone)
 
-        val document = db.collection("safeZones").document(zone.id)
+        val document = zoneDocument(zone.id)
 
         db.runTransaction { transaction ->
             val snapshot = transaction.get(document)
@@ -156,7 +142,7 @@ class SafeZoneRepository(
             return
         }
 
-        val document = db.collection("safeZones").document(zoneId)
+        val document = zoneDocument(zoneId)
 
         db.runTransaction { transaction ->
             val snapshot = transaction.get(document)
@@ -185,68 +171,16 @@ class SafeZoneRepository(
             return
         }
 
-        db.collection("safeZones")
+        safeZonesCollection
             .whereEqualTo("caregiverId", caregiverId)
             .get()
             .addOnSuccessListener { snapshot ->
-                val zones = snapshot.documents.map { doc ->
-                    SafeZone(
-                        id = doc.id,
-                        name = doc.getString("name") ?: "",
-                        childId = doc.getString("childId") ?: "",
-                        childMonitoring = (doc.get("childMonitoring") as? Map<*, *>)
-                            ?.entries
-                            ?.mapNotNull { (key, value) ->
-                                if (key is String && value is Boolean) {
-                                    key to value
-                                } else {
-                                    null
-                                }
-                            }
-                            ?.toMap()
-                            ?: emptyMap(),
-                        radius = doc.getLong("radius")?.toInt() ?: 500,
-                        monitoringEnabled = doc.getBoolean("monitoringEnabled") ?: true,
-                        lat = doc.getDouble("lat") ?: 0.0,
-                        lng = doc.getDouble("lng") ?: 0.0,
-                        scheduleAlwaysOn = doc.getBoolean("scheduleAlwaysOn") ?: true,
-                        scheduleDays = (doc.get("scheduleDays") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
-                        scheduleStart = doc.getString("scheduleStart") ?: "08:00",
-                        scheduleEnd = doc.getString("scheduleEnd") ?: "20:00",
-                    )
-                }
-
+                val zones = snapshot.documents.map(::readZone)
                 onDone(zones)
             }
             .addOnFailureListener {
                 onDone(emptyList())
             }
-    }
-
-    fun getLatest(onDone: (SafeZone?) -> Unit) {
-        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-        db.collection("safeZones")
-            .whereEqualTo("caregiverId", uid)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val doc = snapshot.documents.maxByOrNull { it.getLong("savedAt") ?: 0L }
-                if (doc == null) {
-                    onDone(null)
-                } else {
-                    onDone(
-                        SafeZone(
-                            id = doc.id,
-                            name = doc.getString("name") ?: "",
-                            childId = doc.getString("childId") ?: "",
-                            radius = doc.getLong("radius")?.toInt() ?: 500,
-                            monitoringEnabled = doc.getBoolean("monitoringEnabled") ?: true,
-                            lat = doc.getDouble("lat") ?: 0.0,
-                            lng = doc.getDouble("lng") ?: 0.0
-                        )
-                    )
-                }
-            }
-            .addOnFailureListener { onDone(null) }
     }
 
     fun getById(
@@ -260,8 +194,7 @@ class SafeZoneRepository(
             return
         }
 
-        db.collection("safeZones")
-            .document(zoneId)
+        zoneDocument(zoneId)
             .get()
             .addOnSuccessListener { document ->
                 if (!document.exists() ||
@@ -292,12 +225,13 @@ class SafeZoneRepository(
                     lat = document.getDouble("lat") ?: 0.0,
                     lng = document.getDouble("lng") ?: 0.0,
                     scheduleAlwaysOn = document.getBoolean("scheduleAlwaysOn") ?: true,
-                    scheduleDays = (document.get("scheduleDays") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+                    scheduleDays = (document.get("scheduleDays") as? List<*>)?.mapNotNull { it as? String }
+                        ?: emptyList(),
                     scheduleStart = document.getString("scheduleStart") ?: "08:00",
                     scheduleEnd = document.getString("scheduleEnd") ?: "20:00"
                 )
 
-                onResult(zone)
+                onResult(readZone(document))
             }
             .addOnFailureListener {
                 onResult(null)

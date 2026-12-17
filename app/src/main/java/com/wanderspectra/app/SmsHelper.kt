@@ -1,4 +1,3 @@
-
 package com.wanderspectra.app
 
 import android.Manifest
@@ -15,6 +14,16 @@ import androidx.core.content.ContextCompat
 import java.util.UUID
 
 object SmsHelper {
+    private fun unregisterReceiverSafely(
+        context: Context,
+        receiver: BroadcastReceiver
+    ) {
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver is already unregistered or was never registered.
+        }
+    }
 
     fun hasSmsPermission(context: Context): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -79,10 +88,7 @@ object SmsHelper {
 
                 if (resultCode != Activity.RESULT_OK) {
                     finished = true
-                    try {
-                        appContext.unregisterReceiver(this)
-                    } catch (_: IllegalArgumentException) {
-                    }
+                    unregisterReceiverSafely(appContext, this)
 
                     onFailure("SMS sending failed (code $resultCode).")
                     return
@@ -92,10 +98,7 @@ object SmsHelper {
 
                 if (completedParts == messageParts.size) {
                     finished = true
-                    try {
-                        appContext.unregisterReceiver(this)
-                    } catch (_: IllegalArgumentException) {
-                    }
+                    unregisterReceiverSafely(appContext, this)
 
                     onSuccess()
                 }
@@ -103,31 +106,24 @@ object SmsHelper {
         }
 
         try {
-            val filter = IntentFilter(action)
-
             ContextCompat.registerReceiver(
                 appContext,
                 receiver,
-                filter,
+                IntentFilter(action),
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
 
-            val sentIntents = ArrayList<PendingIntent>()
-
-            messageParts.forEachIndexed { index, _ ->
+            val sentIntents = messageParts.mapIndexedTo(ArrayList()) { index, _ ->
                 val intent = Intent(action)
                     .setPackage(appContext.packageName)
-                    .putExtra("partIndex", index)
 
-                val pendingIntent = PendingIntent.getBroadcast(
+                PendingIntent.getBroadcast(
                     appContext,
                     (action + index).hashCode(),
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or
                             PendingIntent.FLAG_IMMUTABLE
                 )
-
-                sentIntents.add(pendingIntent)
             }
 
             if (messageParts.size == 1) {
@@ -152,10 +148,7 @@ object SmsHelper {
             if (!finished) {
                 finished = true
 
-                try {
-                    appContext.unregisterReceiver(receiver)
-                } catch (_: IllegalArgumentException) {
-                }
+                unregisterReceiverSafely(appContext, receiver)
 
                 onFailure(
                     exception.localizedMessage ?: "Unable to send SMS."

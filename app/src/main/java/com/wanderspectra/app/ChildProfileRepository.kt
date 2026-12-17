@@ -9,9 +9,7 @@ class ChildProfileRepository {
     private val firestore = FirebaseFirestore.getInstance()
 
     fun createChildProfile(
-        childProfile: ChildProfile,
-        onSuccess: (String) -> Unit,
-        onFailure: (Exception) -> Unit
+        childProfile: ChildProfile, onSuccess: (String) -> Unit, onFailure: (Exception) -> Unit
     ) {
         val user = auth.currentUser
 
@@ -20,63 +18,25 @@ class ChildProfileRepository {
             return
         }
 
-        val childDocument = firestore
-            .collection("caregivers")
-            .document(user.uid)
-            .collection("children")
-            .document(
-                childProfile.childId.ifBlank {
-                    java.util.UUID.randomUUID().toString()
-                }
-            )
+        val childDocument =
+            firestore.collection("caregivers").document(user.uid).collection("children").document(
+                    childProfile.childId.ifBlank {
+                        java.util.UUID.randomUUID().toString()
+                    })
 
         val childWithIds = childProfile.copy(
-            childId = childDocument.id,
-            caregiverUid = user.uid
+            childId = childDocument.id, caregiverUid = user.uid
         )
 
-        childDocument
-            .set(childWithIds)
-            .addOnSuccessListener {
+        childDocument.set(childWithIds).addOnSuccessListener {
                 onSuccess(childDocument.id)
-            }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
-    }
-
-    fun getChildProfile(
-        childId: String,
-        onSuccess: (ChildProfile?) -> Unit,
-        onFailure: (Exception) -> Unit
-    ) {
-        val user = auth.currentUser
-
-        if (user == null) {
-            onFailure(Exception("No authenticated caregiver found."))
-            return
-        }
-
-        firestore
-            .collection("caregivers")
-            .document(user.uid)
-            .collection("children")
-            .document(childId)
-            .get()
-            .addOnSuccessListener { document ->
-                val childProfile =
-                    document.toObject(ChildProfile::class.java)
-
-                onSuccess(childProfile)
-            }
-            .addOnFailureListener { exception ->
+            }.addOnFailureListener { exception ->
                 onFailure(exception)
             }
     }
 
     fun getChildProfiles(
-        onSuccess: (List<ChildProfile>) -> Unit,
-        onFailure: (Exception) -> Unit
+        onSuccess: (List<ChildProfile>) -> Unit, onFailure: (Exception) -> Unit
     ) {
         val user = auth.currentUser
 
@@ -85,27 +45,20 @@ class ChildProfileRepository {
             return
         }
 
-        firestore
-            .collection("caregivers")
-            .document(user.uid)
-            .collection("children")
-            .get()
+        firestore.collection("caregivers").document(user.uid).collection("children").get()
             .addOnSuccessListener { documents ->
                 val children = documents.mapNotNull { document ->
                     document.toObject(ChildProfile::class.java)
                 }
 
                 onSuccess(children)
-            }
-            .addOnFailureListener { exception ->
+            }.addOnFailureListener { exception ->
                 onFailure(exception)
             }
     }
 
     fun updateChildProfile(
-        childProfile: ChildProfile,
-        onSuccess: () -> Unit,
-        onFailure: (Exception) -> Unit
+        childProfile: ChildProfile, onSuccess: () -> Unit, onFailure: (Exception) -> Unit
     ) {
         val user = auth.currentUser
 
@@ -123,16 +76,10 @@ class ChildProfileRepository {
             caregiverUid = user.uid
         )
 
-        firestore
-            .collection("caregivers")
-            .document(user.uid)
-            .collection("children")
-            .document(childProfile.childId)
-            .set(updatedChild)
-            .addOnSuccessListener {
+        firestore.collection("caregivers").document(user.uid).collection("children")
+            .document(childProfile.childId).set(updatedChild).addOnSuccessListener {
                 onSuccess()
-            }
-            .addOnFailureListener { exception ->
+            }.addOnFailureListener { exception ->
                 onFailure(exception)
             }
     }

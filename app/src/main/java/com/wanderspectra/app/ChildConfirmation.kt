@@ -48,31 +48,21 @@ fun ChildConfirmation(
             .fillMaxSize()
             .background(BackgroundCream)
     ) {
-
-        // WanderSpectra Header
+        //WanderSpectra Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = 32.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically
+                    start = 24.dp, end = 24.dp, top = 32.dp
+                ), verticalAlignment = Alignment.CenterVertically
         ) {
 
             Text(
-                text = "Wander",
-                color = EmergencyRed,
-                fontFamily = TanSongbird,
-                fontSize = 22.sp
+                text = "Wander", color = EmergencyRed, fontFamily = TanSongbird, fontSize = 22.sp
             )
 
             Text(
-                text = "Spectra",
-                color = PrimaryBlue,
-                fontFamily = TanSongbird,
-                fontSize = 22.sp
+                text = "Spectra", color = PrimaryBlue, fontFamily = TanSongbird, fontSize = 22.sp
             )
 
             Image(
@@ -91,20 +81,14 @@ fun ChildConfirmation(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(
-                    start = 28.dp,
-                    end = 28.dp,
-                    top = 95.dp,
-                    bottom = 24.dp
+                    start = 28.dp, end = 28.dp, top = 95.dp, bottom = 24.dp
                 )
                 .fillMaxWidth()
                 .border(
-                    width = 1.dp,
-                    color = PrimaryBlue,
-                    shape = RoundedCornerShape(14.dp)
+                    width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(14.dp)
                 )
                 .background(
-                    color = ButtonYellow,
-                    shape = RoundedCornerShape(14.dp)
+                    color = ButtonYellow, shape = RoundedCornerShape(14.dp)
                 )
                 .padding(14.dp)
         ) {
@@ -114,13 +98,10 @@ fun ChildConfirmation(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
-                        width = 1.dp,
-                        color = PrimaryBlue,
-                        shape = RoundedCornerShape(12.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
                     )
                     .background(
-                        color = BackgroundCream,
-                        shape = RoundedCornerShape(12.dp)
+                        color = BackgroundCream, shape = RoundedCornerShape(12.dp)
                     )
                     .padding(14.dp)
             ) {
@@ -153,13 +134,10 @@ fun ChildConfirmation(
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(
-                                width = 1.dp,
-                                color = PrimaryBlue,
-                                shape = RoundedCornerShape(10.dp)
+                                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                             )
                             .background(
-                                color = BackgroundCream,
-                                shape = RoundedCornerShape(10.dp)
+                                color = BackgroundCream, shape = RoundedCornerShape(10.dp)
                             )
                             .padding(12.dp)
                     ) {
@@ -196,14 +174,11 @@ fun ChildConfirmation(
                         .fillMaxWidth()
                         .height(48.dp)
                         .border(
-                            width = 1.dp,
-                            color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                         ),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ButtonBlue,
-                        contentColor = SecondaryBlue
+                        containerColor = ButtonBlue, contentColor = SecondaryBlue
                     )
                 ) {
                     Text(
@@ -220,8 +195,7 @@ fun ChildConfirmation(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
 
                     Button(
@@ -230,14 +204,11 @@ fun ChildConfirmation(
                             .weight(1f)
                             .height(48.dp)
                             .border(
-                                width = 1.dp,
-                                color = PrimaryBlue,
-                                shape = RoundedCornerShape(10.dp)
+                                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                             ),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ButtonBlue,
-                            contentColor = SecondaryBlue
+                            containerColor = ButtonBlue, contentColor = SecondaryBlue
                         )
                     ) {
                         Text(
@@ -261,8 +232,7 @@ fun ChildConfirmation(
                             ),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ButtonRed,
-                            contentColor = SecondaryRed
+                            containerColor = ButtonRed, contentColor = SecondaryRed
                         )
                     ) {
                         Text(

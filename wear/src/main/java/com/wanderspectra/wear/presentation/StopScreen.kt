@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.wanderspectra.wear.R
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 
 private val StopPink = Color(0xFFE2A0A2)
 
@@ -43,13 +45,27 @@ fun StopScreen() {
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
 
-    LaunchedEffect(Unit) {
-        try {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-        } catch (_: Exception) {
+    val isPlayingSound by WearSafetyStateRepository
+        .isPlayingSound.collectAsState()
 
+    DisposableEffect(isPlayingSound) {
+        if (!isPlayingSound) {
+            try {
+                hapticFeedback.performHapticFeedback(
+                    HapticFeedbackType.LongPress
+                )
+            } catch (e: Exception) {
+                Log.w("StopScreen", "Unable to perform long-press haptic feedback", e)
+            }
+
+            triggerStopScreenHapticFeedback(context)
         }
-        triggerStopScreenHapticFeedback(context)
+
+        onDispose {
+            if (!WearSafetyStateRepository.isPlayingSound.value) {
+                cancelStopScreenHapticFeedback(context)
+            }
+        }
     }
 
     Box(
@@ -90,13 +106,30 @@ fun triggerStopScreenHapticFeedback(context: Context) {
         }
 
         if (vibrator != null && vibrator.hasVibrator()) {
-            val timings = longArrayOf(0, 300, 150, 300, 150, 500)
-            val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
-            val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
+            val timings = longArrayOf(0, 300, 150, 300, 150, 500, 2000)
+            val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255, 0)
+            val effect = VibrationEffect.createWaveform(timings, amplitudes, 0)
             vibrator.vibrate(effect)
         }
     } catch (e: Exception) {
         Log.e("StopScreen", "Failed to trigger haptic feedback", e)
+    }
+}
+
+private fun cancelStopScreenHapticFeedback(context: Context) {
+    try {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager =
+                context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vibratorManager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+
+        vibrator?.cancel()
+    } catch (e: Exception) {
+        Log.e("StopScreen", "Failed to cancel haptic feedback", e)
     }
 }
 

@@ -13,8 +13,7 @@ class CommunityAlertParticipantRepository(
     private val db = FirebaseFirestore.getInstance()
 
     fun registerParticipant(
-        onSuccess: () -> Unit,
-        onFailure: (String) -> Unit
+        onSuccess: () -> Unit, onFailure: (String) -> Unit
     ) {
         val user = auth.currentUser
 
@@ -35,8 +34,7 @@ class CommunityAlertParticipantRepository(
                     return@getCurrentLocation
                 }
 
-                FirebaseMessaging.getInstance().token
-                    .addOnSuccessListener { token ->
+                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
 
                         if (!CommunityAlertPreferences.isOptedIn(context)) {
                             onFailure("Community Alert participation was disabled.")
@@ -52,32 +50,25 @@ class CommunityAlertParticipantRepository(
                             locationUpdatedAt = Timestamp.now()
                         )
 
-                        db.collection("communityAlertParticipants")
-                            .document(user.uid)
-                            .set(participant)
-                            .addOnSuccessListener {
+                        db.collection("communityAlertParticipants").document(user.uid)
+                            .set(participant).addOnSuccessListener {
                                 onSuccess()
-                            }
-                            .addOnFailureListener { exception ->
+                            }.addOnFailureListener { exception ->
                                 onFailure(
-                                    exception.message
-                                        ?: "Unable to register for Community Alerts."
+                                    exception.message ?: "Unable to register for Community Alerts."
                                 )
                             }
-                    }
-                    .addOnFailureListener { exception ->
+                    }.addOnFailureListener { exception ->
                         onFailure(
                             exception.message ?: "Unable to retrieve notification token."
                         )
                     }
-            },
-            onFailure = onFailure
+            }, onFailure = onFailure
         )
     }
 
     fun unregisterParticipant(
-        onSuccess: () -> Unit,
-        onFailure: (String) -> Unit
+        onSuccess: () -> Unit, onFailure: (String) -> Unit
     ) {
         val user = auth.currentUser
 
@@ -86,13 +77,10 @@ class CommunityAlertParticipantRepository(
             return
         }
 
-        db.collection("communityAlertParticipants")
-            .document(user.uid)
-            .delete()
+        db.collection("communityAlertParticipants").document(user.uid).delete()
             .addOnSuccessListener {
                 onSuccess()
-            }
-            .addOnFailureListener { exception ->
+            }.addOnFailureListener { exception ->
                 onFailure(
                     exception.message ?: "Unable to disable Community Alerts."
                 )

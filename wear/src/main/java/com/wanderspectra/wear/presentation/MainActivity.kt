@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -21,14 +22,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,9 +52,8 @@ import com.wanderspectra.wear.location.WearLocationManager
 import com.wanderspectra.wear.location.WearLocationPreferences
 import com.wanderspectra.wear.presentation.theme.PrimaryBlue
 import com.wanderspectra.wear.presentation.theme.WanderSpectraTheme
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 
 
 private val BackgroundCream = Color(0xFFEEE9D5)
@@ -70,15 +75,36 @@ class MainActivity : ComponentActivity() {
                 batteryWorkRequest
             )
         setTheme(android.R.style.Theme_DeviceDefault)
+        WearSafetyStateRepository.restoreCaregiverElopementState(this)
         WearSafeZoneStorage.restore(this)
         startWearableMonitoring()
         setContent {
-            WearApp(
-                activity = this,
-                onLocationPermissionGranted = {
-                    startWearableMonitoring()
+            var showSplash by remember { mutableStateOf(true) }
+
+            val isElopement by WearSafetyStateRepository
+                .isElopementDetected.collectAsState()
+
+            LaunchedEffect(Unit) {
+                delay(2000L)
+                showSplash = false
+            }
+
+            LaunchedEffect(isElopement) {
+                if (isElopement) {
+                    showSplash = false
                 }
-            )
+            }
+
+            if (showSplash && !isElopement) {
+                WanderSpectraSplashScreen()
+            } else {
+                WearApp(
+                    activity = this,
+                    onLocationPermissionGranted = {
+                        startWearableMonitoring()
+                    }
+                )
+            }
         }
     }
 
@@ -103,13 +129,26 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun WearApp(activity: ComponentActivity,
-            onLocationPermissionGranted: () -> Unit
+fun WearApp(
+    activity: ComponentActivity,
+    onLocationPermissionGranted: () -> Unit
 ) {
-    val isPlayingSound by WearSafetyStateRepository.isPlayingSound.collectAsState()
     val isElopement by WearSafetyStateRepository.isElopementDetected.collectAsState()
 
-    LaunchedEffect(isElopement) { }
+    LaunchedEffect(isElopement) {
+        activity.setShowWhenLocked(isElopement)
+        activity.setTurnScreenOn(isElopement)
+
+        if (isElopement) {
+            activity.window.addFlags(
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            )
+        } else {
+            activity.window.clearFlags(
+                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            )
+        }
+    }
 
     WanderSpectraTheme {
         WearLocationPermissionPopup(
@@ -233,15 +272,18 @@ fun WanderSpectraSplashScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFEEE9D5)),
+            .background(BackgroundCream),
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = painterResource(
-                id = R.drawable.wear_splash_logo
+                id = R.drawable.wanderspectra_logo
             ),
             contentDescription = "WanderSpectra",
-            modifier = Modifier.width(165.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .scale(3f),
+            contentScale = ContentScale.Fit
         )
     }
 }

@@ -1,8 +1,8 @@
-
 package com.wanderspectra.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,7 +16,7 @@ import com.facebook.CallbackManager
 import com.google.firebase.auth.FirebaseAuth
 import com.wanderspectra.app.ui.theme.WanderSpectraTheme
 import kotlinx.coroutines.delay
-
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private val callbackManager = CallbackManager.Factory.create()
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
                                 val childrenToSave = confirmedChildren.map { child ->
                                     if (child.childId.isBlank()) {
                                         child.copy(
-                                            childId = java.util.UUID.randomUUID().toString()
+                                            childId = UUID.randomUUID().toString()
                                         )
                                     } else {
                                         child
@@ -112,7 +112,11 @@ class MainActivity : ComponentActivity() {
                                         onFailure = { exception ->
                                             hasFailed = true
                                             isSavingChildren = false
-                                            exception.printStackTrace()
+                                            Log.e(
+                                                "MainActivity",
+                                                "Failed to save child profile.",
+                                                exception
+                                            )
                                         }
                                     )
                                 }

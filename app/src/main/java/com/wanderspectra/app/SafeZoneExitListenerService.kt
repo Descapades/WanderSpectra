@@ -13,12 +13,16 @@ class SafeZoneExitListenerService : WearableListenerService() {
         private const val SAFE_ZONE_EXIT_PATH = "/wanderspectra/safezone/exit"
         private const val SAFE_ZONE_REENTRY_PATH = "/wanderspectra/safezone/reentry"
         private const val LOW_BATTERY_PATH = "/wanderspectra/battery/low"
+        private const val BATTERY_STATUS_PATH = "/wanderspectra/battery/status"
         private const val WEARABLE_STATUS_PATH = "/wanderspectra/status"
+        private const val MAX_EVENT_AGE_MS = 5 * 60_000L
+        private const val MAX_FUTURE_OFFSET_MS = 60_000L
+        private const val LOW_BATTERY_THRESHOLD = 20
+        private const val MAX_ROUTE_POINTS = 500
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
         super.onMessageReceived(messageEvent)
-        Log.i(TAG, "Wear OS message received: ${messageEvent.path}")
 
         if (messageEvent.path == WEARABLE_STATUS_PATH) {
             try {
@@ -31,17 +35,12 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 val latitude = payload.getDouble("latitude")
                 val longitude = payload.getDouble("longitude")
                 val timestamp = payload.getLong("timestamp")
-                val now = System.currentTimeMillis()
 
                 if (
                     childId.isBlank() ||
                     batteryLevel !in 0..100 ||
-                    !latitude.isFinite() ||
-                    !longitude.isFinite() ||
-                    latitude !in -90.0..90.0 ||
-                    longitude !in -180.0..180.0 ||
-                    timestamp < now - 5 * 60_000L ||
-                    timestamp > now + 60_000L
+                    !areCoordinatesValid(latitude, longitude) ||
+                    !isTimestampValid(timestamp)
                 ) {
                     Log.w(TAG, "Wearable status rejected: invalid data")
                     return
@@ -54,42 +53,42 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     return
                 }
 
-                WearableRepository(applicationContext).getWearable(
+                val repository = WearableRepository(applicationContext)
+
+                repository.getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
-                        if (
-                            wearable == null ||
-                            wearable.deviceId.isBlank() ||
-                            wearable.deviceId != messageEvent.sourceNodeId
-                        ) {
+                        if (!isRegisteredWearable(wearable?.deviceId, messageEvent.sourceNodeId)) {
                             Log.w(
                                 TAG,
                                 "Wearable status rejected: unrecognized device"
                             )
                         } else {
-                            val repository = WearableRepository(applicationContext)
-
                             repository.updateWearableLocation(
                                 childId = childId,
                                 latitude = latitude,
                                 longitude = longitude,
                                 timestamp = timestamp,
-                                onSuccess = {
-                                    Log.i(TAG, "Background wearable location saved")
-                                },
+                                onSuccess = {},
                                 onFailure = { exception ->
-                                    Log.e(TAG, "Failed to save background wearable location", exception)
+                                    Log.e(
+                                        TAG,
+                                        "Failed to save background wearable location",
+                                        exception
+                                    )
                                 }
                             )
 
                             repository.updateWearableBattery(
                                 childId = childId,
                                 batteryLevel = batteryLevel,
-                                onSuccess = {
-                                    Log.i(TAG, "Background wearable battery saved")
-                                },
+                                onSuccess = {},
                                 onFailure = { exception ->
-                                    Log.e(TAG, "Failed to save background wearable battery", exception)
+                                    Log.e(
+                                        TAG,
+                                        "Failed to save background wearable battery",
+                                        exception
+                                    )
                                 }
                             )
                         }
@@ -109,7 +108,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
 
             return
         }
-        if (messageEvent.path == "/wanderspectra/battery/status") {
+        if (messageEvent.path == BATTERY_STATUS_PATH) {
             try {
                 val payload = JSONObject(
                     String(messageEvent.data, Charsets.UTF_8)
@@ -118,13 +117,11 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 val childId = payload.getString("childId")
                 val batteryLevel = payload.getInt("batteryLevel")
                 val timestamp = payload.getLong("timestamp")
-                val now = System.currentTimeMillis()
 
                 if (
                     childId.isBlank() ||
                     batteryLevel !in 0..100 ||
-                    timestamp < now - 5 * 60_000L ||
-                    timestamp > now + 60_000L
+                    !isTimestampValid(timestamp)
                 ) {
                     Log.w(TAG, "Periodic battery status rejected: invalid data")
                     return
@@ -135,33 +132,28 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     return
                 }
 
-                WearableRepository(applicationContext).getWearable(
+                val repository = WearableRepository(applicationContext)
+
+                repository.getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
-                        if (
-                            wearable == null ||
-                            wearable.deviceId.isBlank() ||
-                            wearable.deviceId != messageEvent.sourceNodeId
-                        ) {
+                        if (!isRegisteredWearable(wearable?.deviceId, messageEvent.sourceNodeId)) {
                             Log.w(TAG, "Periodic battery status rejected: unrecognized device")
                         } else {
-                            WearableRepository(applicationContext).updateWearableBattery(
+                            repository.updateWearableBattery(
                                 childId = childId,
                                 batteryLevel = batteryLevel,
                                 onSuccess = {
-                                    Log.i(TAG, "Periodic battery status saved")
-                                    if (batteryLevel > 20) {
+                                    if (batteryLevel > LOW_BATTERY_THRESHOLD) {
                                         CaregiverNotificationPreferences.setLowBatteryNotificationSent(
                                             applicationContext,
                                             childId,
                                             false
                                         )
-
-                                        Log.i(TAG, "Low battery notification flag reset")
-                                    }
-                                    if (
-                                        batteryLevel <= 20 &&
-                                        CaregiverNotificationPreferences.isLowBatteryAlertEnabled(applicationContext) &&
+                                    } else if (
+                                        CaregiverNotificationPreferences.isLowBatteryAlertEnabled(
+                                            applicationContext
+                                        ) &&
                                         !CaregiverNotificationPreferences.hasLowBatteryNotificationBeenSent(
                                             applicationContext,
                                             childId
@@ -211,22 +203,17 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 val childId = payload.getString("childId")
                 val batteryLevel = payload.getInt("batteryLevel")
                 val timestamp = payload.getLong("timestamp")
-                val now = System.currentTimeMillis()
 
                 if (
                     childId.isBlank() ||
-                    batteryLevel !in 0..20 ||
-                    timestamp < now - 5 * 60_000L ||
-                    timestamp > now + 60_000L
+                    batteryLevel !in 0..LOW_BATTERY_THRESHOLD ||
+                    !isTimestampValid(timestamp)
                 ) {
                     Log.w(TAG, "Low battery message rejected: invalid data")
                     return
                 }
 
-                Log.i(TAG, "Low battery message data validated: $batteryLevel%")
-                val caregiverId = FirebaseAuth.getInstance().currentUser?.uid
-
-                if (caregiverId == null) {
+                if (FirebaseAuth.getInstance().currentUser == null) {
                     Log.w(TAG, "Low battery message rejected: no authenticated caregiver")
                     return
                 }
@@ -234,23 +221,16 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 WearableRepository(applicationContext).getWearable(
                     childId = childId,
                     onSuccess = { wearable ->
-                        if (
-                            wearable == null ||
-                            wearable.deviceId.isBlank() ||
-                            wearable.deviceId != messageEvent.sourceNodeId
-                        ) {
+                        if (!isRegisteredWearable(wearable?.deviceId, messageEvent.sourceNodeId)) {
                             Log.w(
                                 TAG,
                                 "Low battery message rejected: wearable does not match registered device"
                             )
                         } else {
-                            Log.i(
-                                TAG,
-                                "Low battery message validated against registered wearable"
-                            )
-
                             if (
-                                CaregiverNotificationPreferences.isLowBatteryAlertEnabled(applicationContext) &&
+                                CaregiverNotificationPreferences.isLowBatteryAlertEnabled(
+                                    applicationContext
+                                ) &&
                                 !CaregiverNotificationPreferences.hasLowBatteryNotificationBeenSent(
                                     applicationContext,
                                     childId
@@ -317,12 +297,8 @@ class SafeZoneExitListenerService : WearableListenerService() {
             if (
                 childId.isBlank() ||
                 safeZoneId.isBlank() ||
-                !latitude.isFinite() ||
-                !longitude.isFinite() ||
-                latitude !in -90.0..90.0 ||
-                longitude !in -180.0..180.0 ||
-                timestamp < System.currentTimeMillis() - 5 * 60_000L ||
-                timestamp > System.currentTimeMillis() + 60_000L
+                !areCoordinatesValid(latitude, longitude) ||
+                !isTimestampValid(timestamp)
             ) {
                 Log.w(TAG, "Safe Zone exit rejected: invalid event data")
                 return
@@ -335,15 +311,13 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 return
             }
 
-            WearableRepository(applicationContext).getWearable(
+            val repository = WearableRepository(applicationContext)
+
+            repository.getWearable(
                 childId = childId,
                 onSuccess = wearableCallback@{ wearable ->
 
-                    if (
-                        wearable == null ||
-                        wearable.deviceId.isBlank() ||
-                        wearable.deviceId != messageEvent.sourceNodeId
-                    ) {
+                    if (!isRegisteredWearable(wearable?.deviceId, messageEvent.sourceNodeId)) {
                         Log.w(
                             TAG,
                             "Safe Zone exit rejected: wearable does not match registered device"
@@ -380,7 +354,10 @@ class SafeZoneExitListenerService : WearableListenerService() {
                             if (success) {
                                 Log.i(TAG, "Open on Watch request sent after Safe Zone exit")
                             } else {
-                                Log.w(TAG, "Failed to send Open on Watch request after Safe Zone exit")
+                                Log.w(
+                                    TAG,
+                                    "Failed to send Open on Watch request after Safe Zone exit"
+                                )
                             }
                         }
 
@@ -402,17 +379,24 @@ class SafeZoneExitListenerService : WearableListenerService() {
                             if (success) {
                                 Log.i(TAG, "Safe Zone exit incident saved to Firestore")
 
-                                if (CaregiverNotificationPreferences.isSafeZoneExitEnabled(applicationContext)) {
-                                    val notificationSent = CaregiverNotificationManager.sendCaregiverNotification(
-                                        context = applicationContext,
-                                        title = "Safe Zone Exit Alert",
-                                        message = "Your child's wearable has left ${safeZone.name}."
+                                if (CaregiverNotificationPreferences.isSafeZoneExitEnabled(
+                                        applicationContext
                                     )
+                                ) {
+                                    val notificationSent =
+                                        CaregiverNotificationManager.sendCaregiverNotification(
+                                            context = applicationContext,
+                                            title = "Safe Zone Exit Alert",
+                                            message = "Your child's wearable has left ${safeZone.name}."
+                                        )
 
                                     if (notificationSent) {
                                         Log.i(TAG, "Safe Zone exit notification posted")
                                     } else {
-                                        Log.w(TAG, "Safe Zone exit notification could not be posted")
+                                        Log.w(
+                                            TAG,
+                                            "Safe Zone exit notification could not be posted"
+                                        )
                                     }
                                 } else {
                                     Log.i(TAG, "Safe Zone exit notification disabled by caregiver")
@@ -438,6 +422,31 @@ class SafeZoneExitListenerService : WearableListenerService() {
         }
     }
 
+    private fun areCoordinatesValid(
+        latitude: Double,
+        longitude: Double
+    ): Boolean {
+        return latitude.isFinite() &&
+                longitude.isFinite() &&
+                latitude in -90.0..90.0 &&
+                longitude in -180.0..180.0
+    }
+
+    private fun isRegisteredWearable(
+        registeredDeviceId: String?,
+        sourceNodeId: String
+    ): Boolean {
+        return !registeredDeviceId.isNullOrBlank() &&
+                registeredDeviceId == sourceNodeId
+    }
+
+    private fun isTimestampValid(timestamp: Long): Boolean {
+        val now = System.currentTimeMillis()
+
+        return timestamp in
+                (now - MAX_EVENT_AGE_MS)..(now + MAX_FUTURE_OFFSET_MS)
+    }
+
     private fun handleSafeZoneReentry(messageEvent: MessageEvent) {
         try {
             val payload = JSONObject(
@@ -454,7 +463,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
 
             val validRoutePoints = mutableListOf<Map<String, Any>>()
 
-            if (routePoints != null && routePoints.length() <= 500) {
+            if (routePoints != null && routePoints.length() <= MAX_ROUTE_POINTS) {
                 for (i in 0 until routePoints.length()) {
                     val point = routePoints.optJSONObject(i) ?: continue
 
@@ -463,10 +472,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                     val pointTimestamp = point.optLong("timestamp", -1L)
 
                     if (
-                        pointLatitude.isFinite() &&
-                        pointLongitude.isFinite() &&
-                        pointLatitude in -90.0..90.0 &&
-                        pointLongitude in -180.0..180.0 &&
+                        areCoordinatesValid(pointLatitude, pointLongitude) &&
                         pointTimestamp > 0L &&
                         pointTimestamp <= timestamp
                     ) {
@@ -481,17 +487,11 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 }
             }
 
-            val now = System.currentTimeMillis()
-
             if (
                 childId.isBlank() ||
                 safeZoneId.isBlank() ||
-                !latitude.isFinite() ||
-                !longitude.isFinite() ||
-                latitude !in -90.0..90.0 ||
-                longitude !in -180.0..180.0 ||
-                timestamp < now - 5 * 60_000L ||
-                timestamp > now + 60_000L
+                !areCoordinatesValid(latitude, longitude) ||
+                !isTimestampValid(timestamp)
             ) {
                 Log.w(TAG, "Safe Zone re-entry rejected: invalid event data")
                 return
@@ -513,11 +513,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 childId = childId,
                 onSuccess = wearableCallback@{ wearable ->
 
-                    if (
-                        wearable == null ||
-                        wearable.deviceId.isBlank() ||
-                        wearable.deviceId != messageEvent.sourceNodeId
-                    ) {
+                    if (!isRegisteredWearable(wearable?.deviceId, messageEvent.sourceNodeId)) {
                         Log.w(
                             TAG,
                             "Safe Zone re-entry rejected: wearable does not match registered device"

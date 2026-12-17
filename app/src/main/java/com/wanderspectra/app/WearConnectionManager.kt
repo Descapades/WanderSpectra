@@ -5,13 +5,15 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.google.android.gms.wearable.MessageClient
-import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 data class WearableLocationResult(
     val connected: Boolean,
@@ -40,10 +42,19 @@ object WearConnectionManager {
     private const val STOP_SOUND_PATH = "/wanderspectra/stop_sound"
     private const val SAFEZONE_PATH = "/wanderspectra/safezone"
     private const val ELOPEMENT_PATH = "/wanderspectra/elopement"
+    private const val SAFEZONE_STATE_PATH = "/wanderspectra/safezone/state"
+    private const val OPEN_APP_PATH = "/wanderspectra/open_app"
+    private const val REQUEST_TIMEOUT_MS = 15_000L
+    private val _alarmStates = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val alarmStates = _alarmStates.asStateFlow()
+    private val batteryRegex = """"batteryLevel"\s*:\s*(-?\d+)""".toRegex()
+    private val latRegex = """"latitude"\s*:\s*(-?\d+(?:\.\d+)?)""".toRegex()
+    private val lngRegex = """"longitude"\s*:\s*(-?\d+(?:\.\d+)?)""".toRegex()
+    private val timeRegex = """"timestamp"\s*:\s*(\d+)""".toRegex()
 
-    private fun safeLogE(tag: String, msg: String, throwable: Throwable? = null) {
+    private fun safeLogE(msg: String, throwable: Throwable) {
         try {
-            Log.e(tag, msg, throwable)
+            Log.e(TAG, msg, throwable)
         } catch (_: Throwable) {
             // Ignored in plain JVM unit test environment
         }
@@ -55,12 +66,9 @@ object WearConnectionManager {
     ) {
         Wearable.getNodeClient(context)
             .connectedNodes
-            .addOnSuccessListener { nodes ->
-                onResult(nodes)
-            }
+            .addOnSuccessListener(onResult)
             .addOnFailureListener { exception ->
                 safeLogE(
-                    TAG,
                     "Failed to find Wear OS devices",
                     exception
                 )
@@ -88,16 +96,12 @@ object WearConnectionManager {
                     onResult(null)
                 } else {
                     getAvailableWearables(context) { nodes ->
-                        val matchingNode = nodes.firstOrNull {
-                            it.id == deviceId
-                        }
-                        onResult(matchingNode)
+                        onResult(nodes.firstOrNull { it.id == deviceId })
                     }
                 }
             },
             onFailure = { exception ->
                 safeLogE(
-                    TAG,
                     "Failed to retrieve wearable for child $childId",
                     exception
                 )
@@ -135,14 +139,16 @@ object WearConnectionManager {
         }
     }
 
-    fun parseLocationResponse(rawString: String): WearableLocationResult {
+    private fun parseLocationResponse(rawString: String): WearableLocationResult {
         val trimmed = rawString.trim()
-        if (trimmed.startsWith("{")) {
-            return try {
+        return if (trimmed.startsWith("{")) {
+            try {
                 val json = JSONObject(trimmed)
                 val battery = json.optInt("batteryLevel", -1)
-                val lat = if (json.has("latitude") && !json.isNull("latitude")) json.getDouble("latitude") else null
-                val lng = if (json.has("longitude") && !json.isNull("longitude")) json.getDouble("longitude") else null
+                val lat =
+                    if (json.has("latitude") && !json.isNull("latitude")) json.getDouble("latitude") else null
+                val lng =
+                    if (json.has("longitude") && !json.isNull("longitude")) json.getDouble("longitude") else null
                 val time = json.optLong("timestamp", System.currentTimeMillis())
 
                 if (battery == -1) {
@@ -161,7 +167,7 @@ object WearConnectionManager {
             }
         } else {
             val battery = trimmed.toIntOrNull() ?: -1
-            return WearableLocationResult(
+            WearableLocationResult(
                 connected = true,
                 batteryLevel = battery
             )
@@ -169,15 +175,11 @@ object WearConnectionManager {
     }
 
     private fun parseJsonFallback(jsonString: String): WearableLocationResult {
-        val batteryRegex = """"batteryLevel"\s*:\s*(-?\d+)""".toRegex()
-        val latRegex = """"latitude"\s*:\s*(-?\d+(?:\.\d+)?)""".toRegex()
-        val lngRegex = """"longitude"\s*:\s*(-?\d+(?:\.\d+)?)""".toRegex()
-        val timeRegex = """"timestamp"\s*:\s*(\d+)""".toRegex()
-
         val battery = batteryRegex.find(jsonString)?.groupValues?.get(1)?.toIntOrNull() ?: -1
         val lat = latRegex.find(jsonString)?.groupValues?.get(1)?.toDoubleOrNull()
         val lng = lngRegex.find(jsonString)?.groupValues?.get(1)?.toDoubleOrNull()
-        val time = timeRegex.find(jsonString)?.groupValues?.get(1)?.toLongOrNull() ?: System.currentTimeMillis()
+        val time = timeRegex.find(jsonString)?.groupValues?.get(1)?.toLongOrNull()
+            ?: System.currentTimeMillis()
 
         return WearableLocationResult(
             connected = true,
@@ -234,11 +236,14 @@ object WearConnectionManager {
         }
 
         timeout = Runnable {
-            Log.w(TAG, "Wearable request timed out: $requestPath")
+            Log.w(
+                TAG,
+                "Wearable request timed out: $requestPath"
+            )
             finish(unavailable)
         }
 
-        handler.postDelayed(timeout, 15_000L)
+        handler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
 
         client.addListener(listener)
             .addOnSuccessListener {
@@ -248,7 +253,6 @@ object WearConnectionManager {
                     client.sendMessage(nodeId, requestPath, payload)
                         .addOnFailureListener { exception ->
                             safeLogE(
-                                TAG,
                                 "Wearable request failed: $requestPath",
                                 exception
                             )
@@ -258,7 +262,6 @@ object WearConnectionManager {
             }
             .addOnFailureListener { exception ->
                 safeLogE(
-                    TAG,
                     "Unable to register wearable response listener",
                     exception
                 )
@@ -305,7 +308,7 @@ object WearConnectionManager {
     fun requestLocationPrivacy(
         context: Context,
         nodeId: String,
-        enabled: Boolean? = null,
+        enabled: Boolean?,
         onResult: (WearableLocationPrivacyResult?) -> Unit
     ) {
         val messageClient = Wearable.getMessageClient(context)
@@ -348,13 +351,20 @@ object WearConnectionManager {
                         )
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Invalid location privacy response", e)
+                    Log.e(
+                        TAG,
+                        "Invalid location privacy response",
+                        e
+                    )
                 }
             }
         }
 
         timeout = Runnable {
-            Log.w(TAG, "Location privacy request timed out")
+            Log.w(
+                TAG,
+                "Location privacy request timed out"
+            )
             finish(null)
         }
 
@@ -366,7 +376,7 @@ object WearConnectionManager {
             }
         }
 
-        handler.postDelayed(timeout, 15_000L)
+        handler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
 
         messageClient.addListener(listener)
             .addOnSuccessListener {
@@ -421,26 +431,46 @@ object WearConnectionManager {
         }
     }
 
+    private fun sendSoundCommand(
+        context: Context,
+        nodeId: String,
+        path: String,
+        message: String,
+        errorMessage: String,
+        onResult: (Boolean) -> Unit
+    ) {
+        Wearable.getMessageClient(context)
+            .sendMessage(
+                nodeId,
+                path,
+                message.toByteArray(Charsets.UTF_8)
+            )
+            .addOnSuccessListener {
+                _alarmStates.update { states ->
+                    states + (nodeId to (path == PLAY_SOUND_PATH))
+                }
+
+                onResult(true)
+            }
+            .addOnFailureListener { exception ->
+                safeLogE(errorMessage, exception)
+                onResult(false)
+            }
+    }
+
     fun playSoundOnWearable(
         context: Context,
         nodeId: String,
         onResult: (Boolean) -> Unit
     ) {
-        val messageClient = Wearable.getMessageClient(context)
-        messageClient
-            .sendMessage(
-                nodeId,
-                PLAY_SOUND_PATH,
-                "Play sound request".toByteArray(Charsets.UTF_8)
-            )
-            .addOnSuccessListener {
-
-                onResult(true)
-            }
-            .addOnFailureListener { exception ->
-                safeLogE(TAG, "Failed to send play sound message to $nodeId", exception)
-                onResult(false)
-            }
+        sendSoundCommand(
+            context = context,
+            nodeId = nodeId,
+            path = PLAY_SOUND_PATH,
+            message = "Play sound request",
+            errorMessage = "Failed to send play sound message to $nodeId",
+            onResult = onResult
+        )
     }
 
     fun stopSoundOnWearable(
@@ -448,28 +478,21 @@ object WearConnectionManager {
         nodeId: String,
         onResult: (Boolean) -> Unit
     ) {
-        val messageClient = Wearable.getMessageClient(context)
-
-        messageClient
-            .sendMessage(
-                nodeId,
-                STOP_SOUND_PATH,
-                "Stop sound request".toByteArray(Charsets.UTF_8)
-            )
-            .addOnSuccessListener {
-                onResult(true)
-            }
-            .addOnFailureListener { exception ->
-                safeLogE(TAG, "Failed to send stop sound message to $nodeId", exception)
-                onResult(false)
-            }
+        sendSoundCommand(
+            context = context,
+            nodeId = nodeId,
+            path = STOP_SOUND_PATH,
+            message = "Stop sound request",
+            errorMessage = "Failed to send stop sound message to $nodeId",
+            onResult = onResult
+        )
     }
 
     fun sendSafeZoneToWearable(
         context: Context,
         nodeId: String,
         safeZone: SafeZone,
-        childId: String = "",
+        childId: String,
         onResult: (Boolean) -> Unit
     ) {
         val payload = JSONObject().apply {
@@ -492,7 +515,6 @@ object WearConnectionManager {
             }
             .addOnFailureListener { exception ->
                 safeLogE(
-                    TAG,
                     "Failed to send Safe Zone to wearable $nodeId",
                     exception
                 )
@@ -510,9 +532,7 @@ object WearConnectionManager {
             return
         }
 
-        val dataRequest = PutDataMapRequest.create(
-            "/wanderspectra/safezone/state"
-        ).apply {
+        val dataRequest = PutDataMapRequest.create(SAFEZONE_STATE_PATH).apply {
             dataMap.putBoolean("deleted", true)
             dataMap.putString("zoneId", zoneId)
             dataMap.putLong("updatedAt", System.currentTimeMillis())
@@ -525,7 +545,6 @@ object WearConnectionManager {
             }
             .addOnFailureListener { exception ->
                 safeLogE(
-                    TAG,
                     "Failed to publish Safe Zone deletion state",
                     exception
                 )
@@ -541,14 +560,17 @@ object WearConnectionManager {
         Wearable.getMessageClient(context)
             .sendMessage(
                 nodeId,
-                "/wanderspectra/open_app",
+                OPEN_APP_PATH,
                 ByteArray(0)
             )
             .addOnSuccessListener {
                 onResult(true)
             }
             .addOnFailureListener { exception ->
-                safeLogE(TAG, "Failed to send open app request", exception)
+                safeLogE(
+                    "Failed to send open app request",
+                    exception
+                )
                 onResult(false)
             }
     }
@@ -572,7 +594,6 @@ object WearConnectionManager {
             }
             .addOnFailureListener { exception ->
                 safeLogE(
-                    TAG,
                     "Failed to send Elopement Mode command to $nodeId",
                     exception
                 )

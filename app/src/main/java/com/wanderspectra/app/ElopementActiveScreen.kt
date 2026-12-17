@@ -56,9 +56,6 @@ fun ElopementActiveContent(
     onChildSafe: (String) -> Unit,
     isBusy: Boolean = false,
     childId: String = "",
-    onEmergencyProfile: (() -> Unit)? = null,
-    emergencyProfileAvailable: Boolean = false,
-    onSafetyCircle: (() -> Unit)? = null,
     onNotifySafetyCircle: (() -> Unit)? = null,
     onCommunity: (() -> Unit)? = null,
     safetyCircleNotified: Boolean = false,
@@ -72,46 +69,19 @@ fun ElopementActiveContent(
     val wearableRepository = remember {
         WearableRepository(context.applicationContext)
     }
-    var wearableLocation by remember(childId) { mutableStateOf<com.google.android.gms.maps.model.LatLng?>(null) }
-    var locationTimestamp by remember(childId) { mutableLongStateOf(0L) }
 
     LaunchedEffect(childId) {
         if (childId.isNotBlank()) {
             while (true) {
-                wearableRepository.getWearable(
-                    childId = childId,
-
-                    onSuccess = { wearable ->
-                        isWatchConnected = wearable?.connected == true
-                        watchBatteryLevel = wearable?.batteryLevel ?: -1
-                        watchLastSync = wearable?.lastSync ?: 0L
-
-                        wearableLocation = if (
-                            wearable?.latitude != null &&
-                            wearable.longitude != null
-                        ) {
-                            com.google.android.gms.maps.model.LatLng(
-                                wearable.latitude,
-                                wearable.longitude
-                            )
-                        } else {
-                            null
-                        }
-
-                        locationTimestamp = wearable?.locationTimestamp
-                            ?.takeIf { it > 0L }
-                            ?: wearable?.lastSync
-                                    ?: 0L
-                    },
-
-                    onFailure = { exception ->
-                        android.util.Log.e(
-                            "ElopementActive",
-                            "Failed to retrieve wearable for child",
-                            exception
-                        )
-                    }
-                )
+                wearableRepository.getWearable(childId = childId, onSuccess = { wearable ->
+                    isWatchConnected = wearable?.connected == true
+                    watchBatteryLevel = wearable?.batteryLevel ?: -1
+                    watchLastSync = wearable?.lastSync ?: 0L
+                }, onFailure = { exception ->
+                    android.util.Log.e(
+                        "ElopementActive", "Failed to retrieve wearable for child", exception
+                    )
+                })
                 kotlinx.coroutines.delay(5_000L)
             }
         }
@@ -123,13 +93,10 @@ fun ElopementActiveContent(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
@@ -181,21 +148,17 @@ fun ElopementActiveContent(
                     append(
                         if (watchLastSync > 0L) {
                             java.text.SimpleDateFormat(
-                                "MMM d, h:mm a",
-                                java.util.Locale.getDefault()
+                                "MMM d, h:mm a", java.util.Locale.getDefault()
                             ).format(java.util.Date(watchLastSync))
                         } else {
                             "Unknown"
                         }
                     )
                 }
-            },
-            fontFamily = Salsa,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center
+            }, fontFamily = Salsa, fontSize = 16.sp, textAlign = TextAlign.Center
         )
 
-        onSafetyCircle?.let { action ->
+        onNotifySafetyCircle?.let { action ->
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -209,46 +172,41 @@ fun ElopementActiveContent(
 
             Text(
                 text = if (safetyCircleNotified) {
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = PrimaryBlue)) {
-                            append("Safety Circle Notified   ")
-                        }
-                        withStyle(SpanStyle(color = SafeMint)) {
-                            append("✓ ")
-                        }
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = PrimaryBlue)) {
+                        append("Safety Circle Notified   ")
                     }
-                } else {
-                    AnnotatedString(
-                        "Sends the active elopement alert and child profile " +
-                                "to trusted Safety Circle members."
-                    )
-                },
+                    withStyle(SpanStyle(color = SafeMint)) {
+                        append("✓ ")
+                    }
+                }
+            } else {
+                AnnotatedString(
+                    "Sends the active elopement alert and child profile " + "to trusted Safety Circle members."
+                )
+            },
                 color = PrimaryBlue,
                 fontFamily = Salsa,
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-            )
+                    .padding(horizontal = 12.dp))
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
-                onClick = { onNotifySafetyCircle?.invoke() },
+                onClick = action,
                 modifier = Modifier
                     .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp)
                     .border(
-                        width = 1.dp,
-                        color = SecondaryBlue,
-                        shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = SecondaryBlue, shape = RoundedCornerShape(10.dp)
                     ),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonBlue,
-                    contentColor = PrimaryBlue
+                    containerColor = ButtonBlue, contentColor = PrimaryBlue
                 )
             ) {
                 Text(
@@ -256,10 +214,7 @@ fun ElopementActiveContent(
                         "View Safety Circle"
                     } else {
                         "Notify Safety Circle"
-                    },
-                    fontFamily = Salsa,
-                    fontSize = 18.sp,
-                    color = SecondaryBlue
+                    }, fontFamily = Salsa, fontSize = 18.sp, color = SecondaryBlue
                 )
             }
         }
@@ -278,40 +233,36 @@ fun ElopementActiveContent(
 
             Text(
                 text = if (communityAlertIssued) {
-                    buildAnnotatedString {
-                        if (communityAlertStatus == "Community Alert Issued ✓") {
-                            withStyle(SpanStyle(color = PrimaryBlue)) {
-                                append("Community Alert Issued   ")
-                            }
-                            withStyle(SpanStyle(color = SafeMint)) {
-                                append("✓")
-                            }
-                        } else {
-                            withStyle(SpanStyle(color = PrimaryBlue)) {
-                                append(
-                                    communityAlertStatus.ifBlank {
-                                        "Community Alert publication recorded. Notification delivery unconfirmed."
-                                    }
-                                )
-                            }
+                buildAnnotatedString {
+                    if (communityAlertStatus == "Community Alert Issued ✓") {
+                        withStyle(SpanStyle(color = PrimaryBlue)) {
+                            append("Community Alert Issued   ")
+                        }
+                        withStyle(SpanStyle(color = SafeMint)) {
+                            append("✓")
+                        }
+                    } else {
+                        withStyle(SpanStyle(color = PrimaryBlue)) {
+                            append(
+                                communityAlertStatus.ifBlank {
+                                    "Community Alert publication recorded. Notification delivery unconfirmed."
+                                })
                         }
                     }
-                } else {
-                    AnnotatedString(
-                        communityAlertStatus.ifBlank {
-                            "Share $childName's missing-child information " +
-                                    "with nearby participating WanderSpectra users."
-                        }
-                    )
-                },
+                }
+            } else {
+                AnnotatedString(
+                    communityAlertStatus.ifBlank {
+                        "Share $childName's missing-child information with nearby participating WanderSpectra users."
+                    })
+            },
                 color = PrimaryBlue,
                 fontFamily = Salsa,
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-            )
+                    .padding(horizontal = 12.dp))
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -322,14 +273,11 @@ fun ElopementActiveContent(
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp)
                     .border(
-                        width = 1.dp,
-                        color = SecondaryBlue,
-                        shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = SecondaryBlue, shape = RoundedCornerShape(10.dp)
                     ),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonBlue,
-                    contentColor = SecondaryBlue
+                    containerColor = ButtonBlue, contentColor = SecondaryBlue
                 )
             ) {
                 Text(
@@ -337,9 +285,7 @@ fun ElopementActiveContent(
                         "View Community Alert"
                     } else {
                         "Issue Community Alert"
-                    },
-                    fontFamily = Salsa,
-                    fontSize = 16.sp
+                    }, fontFamily = Salsa, fontSize = 16.sp
                 )
             }
         }
@@ -377,8 +323,7 @@ fun ElopementActiveContent(
                 try {
                     context.startActivity(
                         Intent(
-                            Intent.ACTION_DIAL,
-                            Uri.fromParts("tel", "911", null)
+                            Intent.ACTION_DIAL, Uri.fromParts("tel", "911", null)
                         )
                     )
                 } catch (_: ActivityNotFoundException) {
@@ -394,20 +339,15 @@ fun ElopementActiveContent(
                 .align(Alignment.CenterHorizontally)
                 .height(48.dp)
                 .border(
-                    width = 1.dp,
-                    color = SecondaryRed,
-                    shape = RoundedCornerShape(10.dp)
+                    width = 1.dp, color = SecondaryRed, shape = RoundedCornerShape(10.dp)
                 ),
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonRed,
-                contentColor = SecondaryRed
+                containerColor = ButtonRed, contentColor = SecondaryRed
             )
         ) {
             Text(
-                text = "Call for Help",
-                fontFamily = Salsa,
-                fontSize = 18.sp
+                text = "Call for Help", fontFamily = Salsa, fontSize = 18.sp
             )
         }
 
@@ -415,9 +355,7 @@ fun ElopementActiveContent(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = message,
-                color = MaterialTheme.colorScheme.error,
-                fontFamily = Salsa
+                text = message, color = MaterialTheme.colorScheme.error, fontFamily = Salsa
             )
         }
 
@@ -456,14 +394,11 @@ fun ElopementActiveContent(
                 .align(Alignment.CenterHorizontally)
                 .height(48.dp)
                 .border(
-                    width = 1.dp,
-                    color = Color(0xFF168452),
-                    shape = RoundedCornerShape(10.dp)
+                    width = 1.dp, color = Color(0xFF168452), shape = RoundedCornerShape(10.dp)
                 ),
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFBFE4C8),
-                contentColor = Color(0xFF168452)
+                containerColor = Color(0xFFBFE4C8), contentColor = Color(0xFF168452)
             )
         ) {
             Text(

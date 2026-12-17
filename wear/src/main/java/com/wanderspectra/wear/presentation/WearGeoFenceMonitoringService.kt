@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import com.google.android.gms.wearable.Wearable
 import com.wanderspectra.wear.location.WearLocationManager
 import com.wanderspectra.wear.location.WearLocationPreferences
+import org.json.JSONArray
 import org.json.JSONObject
 
 class WearGeofenceMonitoringService : Service() {
@@ -27,6 +28,9 @@ class WearGeofenceMonitoringService : Service() {
         private const val NOTIFICATION_ID = 1001
 
         private const val CHECK_INTERVAL_MS = 30_000L
+        private const val STATUS_PATH = "/wanderspectra/status"
+        private const val SAFEZONE_EXIT_PATH = "/wanderspectra/safezone/exit"
+        private const val SAFEZONE_REENTRY_PATH = "/wanderspectra/safezone/reentry"
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -79,17 +83,12 @@ class WearGeofenceMonitoringService : Service() {
                             val previousLocation = lastRouteLocation
 
                             if (previousLocation != null) {
-                                val results = FloatArray(1)
-
-                                Location.distanceBetween(
-                                    previousLocation.latitude,
-                                    previousLocation.longitude,
-                                    location.latitude,
-                                    location.longitude,
-                                    results
+                                val distance = WearSafetyStateRepository.calculateDistanceMeters(
+                                    lat1 = previousLocation.latitude,
+                                    lng1 = previousLocation.longitude,
+                                    lat2 = location.latitude,
+                                    lng2 = location.longitude
                                 )
-
-                                val distance = results[0]
 
                                 if (distance > 0f) {
                                     routeDistanceMeters += distance.toDouble()
@@ -197,6 +196,7 @@ class WearGeofenceMonitoringService : Service() {
     override fun onCreate() {
         super.onCreate()
 
+        WearSafetyStateRepository.restoreCaregiverElopementState(this)
         WearSafeZoneStorage.restore(this)
         createNotificationChannel()
     }
@@ -230,22 +230,25 @@ class WearGeofenceMonitoringService : Service() {
         return START_STICKY
     }
 
-    private fun sendWearableStatus(latitude: Double, longitude: Double) {
-        val preferences = getSharedPreferences(
+    private fun getCaregiverNodeId(): String? {
+        return getSharedPreferences(
             "wanderspectra_connection",
             Context.MODE_PRIVATE
-        )
+        ).getString("caregiverNodeId", null)
+    }
 
-        val caregiverNodeId = preferences.getString("caregiverNodeId", null)
+    private fun sendWearableStatus(latitude: Double, longitude: Double) {
+        val caregiverNodeId = getCaregiverNodeId()
         val childId = getSharedPreferences(
             "wanderspectra_child",
             Context.MODE_PRIVATE
         ).getString("childId", null)
 
         if (caregiverNodeId.isNullOrBlank() || childId.isNullOrBlank()) {
-            Log.w(TAG, "Cannot send wearable status: " +
-                    "caregiverNodeIdMissing=${caregiverNodeId.isNullOrBlank()}, " +
-                    "childIdMissing=${childId.isNullOrBlank()}"
+            Log.w(
+                TAG, "Cannot send wearable status: " +
+                        "caregiverNodeIdMissing=${caregiverNodeId.isNullOrBlank()}, " +
+                        "childIdMissing=${childId.isNullOrBlank()}"
             )
             return
         }
@@ -266,7 +269,7 @@ class WearGeofenceMonitoringService : Service() {
         Wearable.getMessageClient(this)
             .sendMessage(
                 caregiverNodeId,
-                "/wanderspectra/status",
+                STATUS_PATH,
                 payload.toString().toByteArray(Charsets.UTF_8)
             )
             .addOnSuccessListener {
@@ -278,10 +281,7 @@ class WearGeofenceMonitoringService : Service() {
     }
 
     private fun sendSafeZoneExitEvent(exitEvent: SafeZoneExitEvent) {
-        val caregiverNodeId = getSharedPreferences(
-            "wanderspectra_connection",
-            Context.MODE_PRIVATE
-        ).getString("caregiverNodeId", null)
+        val caregiverNodeId = getCaregiverNodeId()
 
         if (caregiverNodeId.isNullOrBlank()) {
             Log.w(TAG, "No caregiver phone saved. Cannot send Safe Zone exit.")
@@ -299,7 +299,7 @@ class WearGeofenceMonitoringService : Service() {
         Wearable.getMessageClient(this)
             .sendMessage(
                 caregiverNodeId,
-                "/wanderspectra/safezone/exit",
+                SAFEZONE_EXIT_PATH,
                 payload.toString().toByteArray(Charsets.UTF_8)
             )
             .addOnSuccessListener {
@@ -315,7 +315,7 @@ class WearGeofenceMonitoringService : Service() {
             put("startTimestamp", routeStartTimestamp)
             put("distanceTraveledMeters", routeDistanceMeters)
 
-            val pointsArray = org.json.JSONArray()
+            val pointsArray = JSONArray()
 
             routePoints.forEach { point ->
                 pointsArray.put(
@@ -332,10 +332,7 @@ class WearGeofenceMonitoringService : Service() {
     }
 
     private fun sendSafeZoneReentryEvent(reentryEvent: SafeZoneReentryEvent) {
-        val caregiverNodeId = getSharedPreferences(
-            "wanderspectra_connection",
-            Context.MODE_PRIVATE
-        ).getString("caregiverNodeId", null)
+        val caregiverNodeId = getCaregiverNodeId()
 
         if (caregiverNodeId.isNullOrBlank()) {
             Log.w(TAG, "No caregiver phone saved. Cannot send Safe Zone re-entry.")
@@ -354,7 +351,7 @@ class WearGeofenceMonitoringService : Service() {
         Wearable.getMessageClient(this)
             .sendMessage(
                 caregiverNodeId,
-                "/wanderspectra/safezone/reentry",
+                SAFEZONE_REENTRY_PATH,
                 payload.toString().toByteArray(Charsets.UTF_8)
             )
             .addOnSuccessListener {
@@ -365,15 +362,18 @@ class WearGeofenceMonitoringService : Service() {
             }
     }
 
-    private fun stopMonitoring() {
+    private fun clearMonitoringCallbacks() {
         isMonitoring = false
         handler.removeCallbacks(monitoringRunnable)
+    }
+
+    private fun stopMonitoring() {
+        clearMonitoringCallbacks()
         stopSelf()
     }
 
     override fun onDestroy() {
-        isMonitoring = false
-        handler.removeCallbacks(monitoringRunnable)
+        clearMonitoringCallbacks()
         super.onDestroy()
     }
 

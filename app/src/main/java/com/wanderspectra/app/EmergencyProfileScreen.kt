@@ -14,7 +14,6 @@ import com.wanderspectra.app.ui.theme.Salsa
 @Composable
 fun EmergencyProfileContent(
     profile: ChildProfile?,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (profile == null) {

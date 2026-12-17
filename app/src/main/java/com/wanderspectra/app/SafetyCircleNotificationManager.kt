@@ -64,67 +64,37 @@ object SafetyCircleNotificationManager {
                     return@addOnSuccessListener
                 }
 
-        val repository = SafetyCircleRepository()
+                val repository = SafetyCircleRepository()
 
-        repository.getMembersForCaregiver(
-            caregiverId = caregiverId,
-            onSuccess = { members ->
+                repository.getMembersForCaregiver(
+                    caregiverId = caregiverId,
+                    onSuccess = { members ->
 
-                val eligibleMembers = members.filter {
-                    it.isActive &&
-                            it.elopementAlertsEnabled &&
-                            it.phone.isNotBlank()
-                }
+                        val eligibleMembers = members.filter {
+                            it.isActive &&
+                                    it.elopementAlertsEnabled &&
+                                    it.phone.isNotBlank()
+                        }
 
-                var skippedCount = members.size - eligibleMembers.size
+                        var skippedCount = members.size - eligibleMembers.size
 
-                if (eligibleMembers.isEmpty()) {
-                    onComplete(
-                        NotificationResult(
-                            sentCount = 0,
-                            failedCount = 0,
-                            skippedCount = skippedCount,
-                            errors = emptyList()
-                        )
-                    )
-                    return@getMembersForCaregiver
-                }
-
-                var remainingChecks = eligibleMembers.size
-                val assignedMembers = mutableListOf<SafetyCircleMember>()
-                val errors = mutableListOf<String>()
-
-                eligibleMembers.forEach { member ->
-                    repository.isMemberAssignedToChild(
-                        member = member,
-                        childId = childId,
-                        onSuccess = { assigned ->
-                            if (assigned) {
-                                assignedMembers.add(member)
-                            } else {
-                                skippedCount++
-                            }
-
-                            remainingChecks--
-
-                            if (remainingChecks == 0) {
-                                sendNotifications(
-                                    context = context,
-                                    members = assignedMembers,
-                                    message = message,
+                        if (eligibleMembers.isEmpty()) {
+                            onComplete(
+                                NotificationResult(
+                                    sentCount = 0,
+                                    failedCount = 0,
                                     skippedCount = skippedCount,
-                                    initialErrors = errors,
-                                    onComplete = onComplete
+                                    errors = emptyList()
                                 )
-                            }
-                        },
-                        onError = { exception ->
-                            errors.add(
-                                "${member.name}: Unable to verify child assignment. " +
-                                        (exception.localizedMessage ?: "")
                             )
+                            return@getMembersForCaregiver
+                        }
 
-                            skippedCount++
+                        var remainingChecks = eligibleMembers.size
+                        val assignedMembers = mutableListOf<SafetyCircleMember>()
+                        val errors = mutableListOf<String>()
+
+                        fun completeAssignmentCheck() {
                             remainingChecks--
 
                             if (remainingChecks == 0) {
@@ -138,16 +108,39 @@ object SafetyCircleNotificationManager {
                                 )
                             }
                         }
-                    )
-                }
-            },
-            onError = { exception ->
-                onError(
-                    exception.localizedMessage
-                        ?: "Unable to load Safety Circle members."
+
+                        eligibleMembers.forEach { member ->
+                            repository.isMemberAssignedToChild(
+                                member = member,
+                                childId = childId,
+                                onSuccess = { assigned ->
+                                    if (assigned) {
+                                        assignedMembers.add(member)
+                                    } else {
+                                        skippedCount++
+                                    }
+
+                                    completeAssignmentCheck()
+                                },
+                                onError = { exception ->
+                                    errors.add(
+                                        "${member.name}: Unable to verify child assignment. " +
+                                                (exception.localizedMessage ?: "")
+                                    )
+
+                                    skippedCount++
+                                    completeAssignmentCheck()
+                                }
+                            )
+                        }
+                    },
+                    onError = { exception ->
+                        onError(
+                            exception.localizedMessage
+                                ?: "Unable to load Safety Circle members."
+                        )
+                    }
                 )
-            }
-        )
             }
             .addOnFailureListener {
                 onError("Unable to verify the incident with the server. No SMS was sent.")
@@ -257,6 +250,22 @@ object SafetyCircleNotificationManager {
         val errors = initialErrors.toMutableList()
         val notifiedPhoneNumbers = mutableSetOf<String>()
 
+        fun completeMessage() {
+            remainingMessages--
+
+            if (remainingMessages == 0) {
+                onComplete(
+                    NotificationResult(
+                        sentCount = sentCount,
+                        failedCount = failedCount,
+                        skippedCount = skippedCount,
+                        errors = errors.toList(),
+                        notifiedPhoneNumbers = notifiedPhoneNumbers.toSet()
+                    )
+                )
+            }
+        }
+
         members.forEach { member ->
             SmsHelper.sendSms(
                 context = context,
@@ -265,36 +274,12 @@ object SafetyCircleNotificationManager {
                 onSuccess = {
                     sentCount++
                     notifiedPhoneNumbers.add(member.phone)
-                    remainingMessages--
-
-                    if (remainingMessages == 0) {
-                        onComplete(
-                            NotificationResult(
-                                sentCount = sentCount,
-                                failedCount = failedCount,
-                                skippedCount = skippedCount,
-                                errors = errors.toList(),
-                                notifiedPhoneNumbers = notifiedPhoneNumbers.toSet()
-                            )
-                        )
-                    }
+                    completeMessage()
                 },
                 onFailure = { error ->
                     failedCount++
                     errors.add("${member.name}: $error")
-                    remainingMessages--
-
-                    if (remainingMessages == 0) {
-                        onComplete(
-                            NotificationResult(
-                                sentCount = sentCount,
-                                failedCount = failedCount,
-                                skippedCount = skippedCount,
-                                errors = errors.toList(),
-                                notifiedPhoneNumbers = notifiedPhoneNumbers.toSet()
-                            )
-                        )
-                    }
+                    completeMessage()
                 }
             )
         }

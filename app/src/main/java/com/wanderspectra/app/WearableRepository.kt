@@ -19,6 +19,18 @@ class WearableRepository(
             .collection("wearable")
             .document("device")
 
+    private fun applyLocationPrivacy(wearable: Wearable): Wearable {
+        return if (PrivacyPreferences.isChildLocationEnabled(context)) {
+            wearable
+        } else {
+            wearable.copy(
+                latitude = null,
+                longitude = null,
+                locationTimestamp = 0L
+            )
+        }
+    }
+
     fun saveWearable(
         childId: String,
         wearable: Wearable,
@@ -41,9 +53,7 @@ class WearableRepository(
             .addOnSuccessListener {
                 onSuccess()
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 
     fun getWearable(
@@ -54,27 +64,10 @@ class WearableRepository(
         wearableDocument(childId)
             .get()
             .addOnSuccessListener { document ->
-                if (document.exists()) {
-                    val wearable = document.toObject(Wearable::class.java)
-
-                    onSuccess(
-                        if (PrivacyPreferences.isChildLocationEnabled(context)) {
-                            wearable
-                        } else {
-                            wearable?.copy(
-                                latitude = null,
-                                longitude = null,
-                                locationTimestamp = 0L
-                            )
-                        }
-                    )
-                } else {
-                    onSuccess(null)
-                }
+                val wearable = document.toObject(Wearable::class.java)
+                onSuccess(wearable?.let(::applyLocationPrivacy))
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 
     fun updateWearableLocation(
@@ -103,9 +96,7 @@ class WearableRepository(
             .addOnSuccessListener {
                 onSuccess()
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 
 
@@ -120,9 +111,7 @@ class WearableRepository(
             .addOnSuccessListener {
                 onSuccess()
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 
 
@@ -142,9 +131,7 @@ class WearableRepository(
             .addOnSuccessListener {
                 onSuccess()
             }
-            .addOnFailureListener { exception ->
-                onFailure(exception)
-            }
+            .addOnFailureListener(onFailure)
     }
 }
 

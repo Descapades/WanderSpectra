@@ -52,8 +52,6 @@ private val ChildMarkerColors = listOf(
 )
 
 
-
-
 @Composable
 fun ChildLocationMap(
     children: List<ChildProfile>,
@@ -74,26 +72,20 @@ fun ChildLocationMap(
         childLocations = emptyMap()
 
         children.forEach { child ->
-            wearableRepository.getWearable(
-                childId = child.childId,
-                onSuccess = { wearable ->
-                    val latitude = wearable?.latitude
-                    val longitude = wearable?.longitude
+            wearableRepository.getWearable(childId = child.childId, onSuccess = { wearable ->
+                val latitude = wearable?.latitude
+                val longitude = wearable?.longitude
 
-                    if (latitude != null && longitude != null) {
-                        childLocations = childLocations + (
-                                child.childId to LatLng(latitude, longitude)
-                                )
-                    }
-                },
-                onFailure = { exception ->
-                    android.util.Log.e(
-                        "ChildLocationMap",
-                        "Failed to load location for ${child.childId}",
-                        exception
-                    )
+                if (latitude != null && longitude != null) {
+                    childLocations = childLocations + (child.childId to LatLng(latitude, longitude))
                 }
-            )
+            }, onFailure = { exception ->
+                android.util.Log.e(
+                    "ChildLocationMap",
+                    "Failed to load location for ${child.childId}",
+                    exception
+                )
+            })
         }
     }
 
@@ -101,16 +93,14 @@ fun ChildLocationMap(
         childMarkerIcons = emptyMap()
 
         children.forEachIndexed { index, child ->
-            val childColor =
-                ChildMarkerColors[index % ChildMarkerColors.size]
+            val childColor = ChildMarkerColors[index % ChildMarkerColors.size]
 
             val photo = if (child.photoUrl.isNotBlank()) {
                 try {
                     withContext(Dispatchers.IO) {
-                        val request = ImageRequest.Builder(context)
-                            .data(child.photoUrl)
-                            .allowHardware(false)
-                            .build()
+                        val request =
+                            ImageRequest.Builder(context).data(child.photoUrl).allowHardware(false)
+                                .build()
 
                         val result = context.imageLoader.execute(request)
 
@@ -128,9 +118,7 @@ fun ChildLocationMap(
                     }
                 } catch (e: Exception) {
                     android.util.Log.e(
-                        "ChildLocationMap",
-                        "Unable to load marker photo for ${child.childId}",
-                        e
+                        "ChildLocationMap", "Unable to load marker photo for ${child.childId}", e
                     )
                     null
                 }
@@ -138,12 +126,9 @@ fun ChildLocationMap(
                 null
             }
 
-            childMarkerIcons = childMarkerIcons + (
-                    child.childId to createChildMarker(
-                        photo = photo,
-                        color = childColor
-                    )
-                    )
+            childMarkerIcons = childMarkerIcons + (child.childId to createChildMarker(
+                photo = photo, color = childColor
+            ))
         }
     }
 
@@ -153,165 +138,116 @@ fun ChildLocationMap(
 
         while (true) {
             children.forEach { child ->
-                wearableRepository.getWearable(
-                    childId = child.childId,
-                    onSuccess = { wearable ->
-                        val deviceId = wearable?.deviceId
+                wearableRepository.getWearable(childId = child.childId, onSuccess = { wearable ->
+                    val deviceId = wearable?.deviceId
 
-                        if (!deviceId.isNullOrBlank() &&
-                            pendingRequests.add(child.childId)
-                        ) {
-                            WearConnectionManager.requestWearableLocation(
-                                context = context,
-                                nodeId = deviceId
-                            ) { result ->
-                                pendingRequests.remove(child.childId)
+                    if (!deviceId.isNullOrBlank() && pendingRequests.add(child.childId)) {
+                        WearConnectionManager.requestWearableLocation(
+                            context = context, nodeId = deviceId
+                        ) { result ->
+                            pendingRequests.remove(child.childId)
 
-                                if (!result.connected) {
-                                    wearableRepository.updateWearableConnection(
-                                        childId = child.childId,
-                                        connected = false,
-                                        onSuccess = {
-                                            android.util.Log.i(
-                                                "ChildLocationMap",
-                                                "Wearable disconnected: ${child.childId}"
-                                            )
-                                        },
-                                        onFailure = { exception ->
-                                            android.util.Log.e(
-                                                "ChildLocationMap",
-                                                "Failed to update wearable connection",
-                                                exception
-                                            )
-                                        }
-                                    )
-                                }
+                            if (!result.connected) {
+                                wearableRepository.updateWearableConnection(
+                                    childId = child.childId,
+                                    connected = false,
+                                    onSuccess = {},
+                                    onFailure = { exception ->
+                                        android.util.Log.e(
+                                            "ChildLocationMap",
+                                            "Failed to update wearable connection",
+                                            exception
+                                        )
+                                    })
+                            }
 
-                                if (
-                                    result.connected &&
-                                    wearable?.connected == false
-                                ) {
-                                    wearableRepository.updateWearableConnection(
-                                        childId = child.childId,
-                                        connected = true,
-                                        onSuccess = {
-                                            android.util.Log.i(
-                                                "ChildLocationMap",
-                                                "Wearable reconnected: ${child.childId}"
-                                            )
-                                        },
-                                        onFailure = { exception ->
-                                            android.util.Log.e(
-                                                "ChildLocationMap",
-                                                "Failed to restore wearable connection",
-                                                exception
-                                            )
-                                        }
-                                    )
-                                }
+                            if (result.connected && wearable?.connected == false) {
+                                wearableRepository.updateWearableConnection(
+                                    childId = child.childId,
+                                    connected = true,
+                                    onSuccess = {},
+                                    onFailure = { exception ->
+                                        android.util.Log.e(
+                                            "ChildLocationMap",
+                                            "Failed to restore wearable connection",
+                                            exception
+                                        )
+                                    })
+                            }
 
-                                if (
-                                    result.connected &&
-                                    result.batteryLevel in 0..100
-                                ) {
-                                    wearableRepository.updateWearableBattery(
-                                        childId = child.childId,
-                                        batteryLevel = result.batteryLevel,
-                                        onSuccess = {
-                                            android.util.Log.i(
-                                                "HomeBattery",
-                                                "Battery updated to ${result.batteryLevel}%"
-                                            )
-                                        },
-                                        onFailure = { exception ->
-                                            android.util.Log.e(
-                                                "HomeBattery",
-                                                "Failed to update wearable battery",
-                                                exception
-                                            )
-                                        }
-                                    )
+                            if (result.connected && result.batteryLevel in 0..100) {
+                                wearableRepository.updateWearableBattery(
+                                    childId = child.childId,
+                                    batteryLevel = result.batteryLevel,
+                                    onSuccess = {},
+                                    onFailure = { exception ->
+                                        android.util.Log.e(
+                                            "HomeBattery",
+                                            "Failed to update wearable battery",
+                                            exception
+                                        )
+                                    })
 
-                                    val currentBattery = result.batteryLevel
+                                val currentBattery = result.batteryLevel
 
-                                    if (currentBattery <= 20) {
-                                        if (
-                                            CaregiverNotificationPreferences
-                                                .isLowBatteryAlertEnabled(context) &&
-                                            !CaregiverNotificationPreferences
-                                                .hasLowBatteryNotificationBeenSent(
-                                                    context,
-                                                    child.childId
+                                if (currentBattery <= 20) {
+                                    if (CaregiverNotificationPreferences.isLowBatteryAlertEnabled(
+                                                context
+                                            ) && !CaregiverNotificationPreferences.hasLowBatteryNotificationBeenSent(
+                                                context, child.childId
+                                            )
+                                    ) {
+                                        val notificationSent =
+                                            CaregiverNotificationManager.sendCaregiverNotification(
+                                                    context = context,
+                                                    title = "Wearable Low Battery",
+                                                    message = "${child.fullName}'s wearable battery is at $currentBattery%. Please charge the device."
                                                 )
-                                        ) {
-                                            val notificationSent =
-                                                CaregiverNotificationManager
-                                                    .sendCaregiverNotification(
-                                                        context = context,
-                                                        title = "Wearable Low Battery",
-                                                        message = "${child.fullName}'s wearable battery is at $currentBattery%. Please charge the device."
-                                                    )
 
-                                            if (notificationSent) {
-                                                CaregiverNotificationPreferences
-                                                    .setLowBatteryNotificationSent(
-                                                        context,
-                                                        child.childId,
-                                                        true
-                                                    )
-                                            }
+                                        if (notificationSent) {
+                                            CaregiverNotificationPreferences.setLowBatteryNotificationSent(
+                                                    context, child.childId, true
+                                                )
                                         }
-                                    } else {
-                                        CaregiverNotificationPreferences
-                                            .setLowBatteryNotificationSent(
-                                                context,
-                                                child.childId,
-                                                false
-                                            )
                                     }
-                                }
-
-                                if (
-                                    result.connected &&
-                                    result.latitude != null &&
-                                    result.longitude != null
-                                ) {
-                                    val latitude = result.latitude
-                                    val longitude = result.longitude
-
-                                    wearableRepository.updateWearableLocation(
-                                        childId = child.childId,
-                                        latitude = latitude,
-                                        longitude = longitude,
-                                        timestamp = result.timestamp,
-                                        onSuccess = {
-                                            childLocations = childLocations + (
-                                                    child.childId to LatLng(
-                                                        latitude,
-                                                        longitude
-                                                    )
-                                                    )
-                                        },
-                                        onFailure = { exception ->
-                                            android.util.Log.e(
-                                                "ChildLocationMap",
-                                                "Failed to save location for ${child.childId}",
-                                                exception
-                                            )
-                                        }
-                                    )
+                                } else {
+                                    CaregiverNotificationPreferences.setLowBatteryNotificationSent(
+                                            context, child.childId, false
+                                        )
                                 }
                             }
+
+                            if (result.connected && result.latitude != null && result.longitude != null) {
+                                val latitude = result.latitude
+                                val longitude = result.longitude
+
+                                wearableRepository.updateWearableLocation(
+                                    childId = child.childId,
+                                    latitude = latitude,
+                                    longitude = longitude,
+                                    timestamp = result.timestamp,
+                                    onSuccess = {
+                                        childLocations = childLocations + (child.childId to LatLng(
+                                            latitude, longitude
+                                        ))
+                                    },
+                                    onFailure = { exception ->
+                                        android.util.Log.e(
+                                            "ChildLocationMap",
+                                            "Failed to save location for ${child.childId}",
+                                            exception
+                                        )
+                                    })
+                            }
                         }
-                    },
-                    onFailure = { exception ->
-                        android.util.Log.e(
-                            "ChildLocationMap",
-                            "Failed to retrieve wearable for ${child.childId}",
-                            exception
-                        )
                     }
-                )
+                }, onFailure = { exception ->
+                    android.util.Log.e(
+                        "ChildLocationMap",
+                        "Failed to retrieve wearable for ${child.childId}",
+                        exception
+                    )
+                })
             }
 
             delay(10_000L)
@@ -322,44 +258,38 @@ fun ChildLocationMap(
 
 
 
-LaunchedEffect(
-childLocations,
-children,
-reportedSightings,
-alertLocation,
-focusedChildId
-) {
+    LaunchedEffect(
+        childLocations, children, reportedSightings, alertLocation, focusedChildId
+    ) {
 
-    if (focusedChildId != null) {
-        return@LaunchedEffect
-    }
-
-    val locations = buildList {
-        children.forEach { child ->
-            childLocations[child.childId]?.let { add(it) }
+        if (focusedChildId != null) {
+            return@LaunchedEffect
         }
-        alertLocation?.let { add(it) }
 
-        reportedSightings.forEach { sighting ->
-            add(
-                LatLng(
-                    sighting.latitude,
-                    sighting.longitude
+        val locations = buildList {
+            children.forEach { child ->
+                childLocations[child.childId]?.let { add(it) }
+            }
+            alertLocation?.let { add(it) }
+
+            reportedSightings.forEach { sighting ->
+                add(
+                    LatLng(
+                        sighting.latitude, sighting.longitude
+                    )
                 )
-            )
+            }
         }
-    }
 
 
-    if (locations.isEmpty()) {
+        if (locations.isEmpty()) {
             return@LaunchedEffect
         }
 
         if (locations.size == 1) {
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngZoom(
-                    locations.first(),
-                    16f
+                    locations.first(), 16f
                 )
             )
         } else {
@@ -369,8 +299,7 @@ focusedChildId
 
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngBounds(
-                    bounds,
-                    80
+                    bounds, 80
                 )
             )
         }
@@ -384,8 +313,7 @@ focusedChildId
         border = BorderStroke(1.dp, MapBlue)
     ) {
         GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = cameraPositionState
+            modifier = Modifier.fillMaxSize(), cameraPositionState = cameraPositionState
         ) {
             children.forEach { child ->
                 val location = childLocations[child.childId]
@@ -393,8 +321,7 @@ focusedChildId
                 if (location != null) {
                     key(child.childId) {
                         val markerState = rememberMarkerState(
-                            key = child.childId,
-                            position = location
+                            key = child.childId, position = location
                         )
 
                         LaunchedEffect(location) {
@@ -409,17 +336,13 @@ focusedChildId
                             icon = childMarkerIcons[child.childId]
                                 ?: BitmapDescriptorFactory.defaultMarker(
                                     floatArrayOf(
-                                        0f, 210f, 120f,
-                                        45f, 270f, 30f
-                                    )[
-                                        children.indexOf(child) % 6
-                                    ]
+                                        0f, 210f, 120f, 45f, 270f, 30f
+                                    )[children.indexOf(child) % 6]
                                 ),
                             onClick = {
                                 onChildFocused(child.childId)
                                 true
-                            }
-                        )
+                            })
                     }
                 }
             }
@@ -427,8 +350,7 @@ focusedChildId
 
             alertLocation?.let { location ->
                 val markerState = rememberMarkerState(
-                    key = "community_alert_location",
-                    position = location
+                    key = "community_alert_location", position = location
                 )
 
                 LaunchedEffect(location) {
@@ -448,13 +370,11 @@ focusedChildId
             reportedSightings.forEach { sighting ->
                 key(sighting.id) {
                     val sightingLocation = LatLng(
-                        sighting.latitude,
-                        sighting.longitude
+                        sighting.latitude, sighting.longitude
                     )
 
                     val markerState = rememberMarkerState(
-                        key = "sighting_${sighting.id}",
-                        position = sightingLocation
+                        key = "sighting_${sighting.id}", position = sightingLocation
                     )
 
                     Marker(
@@ -477,10 +397,8 @@ focusedChildId
                 if (location != null) {
                     cameraPositionState.animate(
                         CameraUpdateFactory.newLatLngZoom(
-                            location,
-                            17f
-                        ),
-                        600
+                            location, 17f
+                        ), 600
                     )
                 }
             }
@@ -489,16 +407,13 @@ focusedChildId
 }
 
 private fun createChildMarker(
-    photo: Bitmap?,
-    color: Color
+    photo: Bitmap?, color: Color
 ): BitmapDescriptor {
     val size = 144
     val borderWidth = 9f
 
     val bitmap = Bitmap.createBitmap(
-        size,
-        size,
-        Bitmap.Config.ARGB_8888
+        size, size, Bitmap.Config.ARGB_8888
     )
 
     val canvas = Canvas(bitmap)
@@ -509,10 +424,7 @@ private fun createChildMarker(
     }
 
     canvas.drawCircle(
-        size / 2f,
-        size / 2f,
-        size / 2f,
-        borderPaint
+        size / 2f, size / 2f, size / 2f, borderPaint
     )
 
     val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -525,10 +437,7 @@ private fun createChildMarker(
 
     val path = Path().apply {
         addCircle(
-            size / 2f,
-            size / 2f,
-            radius,
-            Path.Direction.CW
+            size / 2f, size / 2f, radius, Path.Direction.CW
         )
     }
 
@@ -536,8 +445,7 @@ private fun createChildMarker(
 
     if (photo != null) {
         val scale = maxOf(
-            (size - borderWidth * 2) / photo.width,
-            (size - borderWidth * 2) / photo.height
+            (size - borderWidth * 2) / photo.width, (size - borderWidth * 2) / photo.height
         )
 
         val scaledWidth = photo.width * scale
@@ -551,10 +459,7 @@ private fun createChildMarker(
         )
 
         canvas.drawBitmap(
-            photo,
-            null,
-            destination,
-            imagePaint
+            photo, null, destination, imagePaint
         )
     } else {
         canvas.drawColor(android.graphics.Color.WHITE)

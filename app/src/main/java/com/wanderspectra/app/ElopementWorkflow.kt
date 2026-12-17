@@ -52,7 +52,7 @@ class ElopementWorkflow(
             }
         }
         timeout = Runnable { save(null) }
-        handler.postDelayed(timeout!!, 5_000L)
+        handler.postDelayed(timeout, 5_000L)
         WearableRepository(context.applicationContext).getWearable(
             childId = childId,
             onSuccess = { wearable -> handler.post { save(wearable) } },

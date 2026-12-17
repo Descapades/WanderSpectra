@@ -1,4 +1,3 @@
-
 package com.wanderspectra.app
 
 import androidx.compose.runtime.Composable
@@ -41,8 +40,7 @@ private fun EmergencyProfilePopulatedPreview() {
             calmingStrategies =
                 "Use a quiet voice and allow personal space.",
             safetyConcerns = "May move toward nearby water",
-        ),
-        onBack = {}
+        )
     )
 }
 
@@ -58,8 +56,7 @@ private fun EmergencyProfileMissingInformationPreview() {
         profile = ChildProfile(
             fullName = "Sample Child",
             preferredName = "Sam"
-        ),
-        onBack = {}
+        )
     )
 }
 
@@ -72,7 +69,6 @@ private fun EmergencyProfileMissingInformationPreview() {
 @Composable
 private fun EmergencyProfileEmptyPreview() {
     EmergencyProfileContent(
-        profile = null,
-        onBack = {}
+        profile = null
     )
 }

@@ -1,6 +1,7 @@
 package com.wanderspectra.app
 
 import android.net.Uri
+import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -37,8 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,9 +60,6 @@ import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 
 @Composable
 fun OnboardingScreen(
@@ -99,10 +101,6 @@ fun OnboardingScreen(
         CaregiverRepository()
     }
 
-    val childProfileRepository = remember {
-        ChildProfileRepository()
-    }
-
     val photoPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.PickVisualMedia()
@@ -120,7 +118,7 @@ fun OnboardingScreen(
                 registrationMessage = "Please enter an email address."
             }
 
-            !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
+            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> {
                 registrationMessage = "Please enter a valid email address."
             }
 
@@ -601,41 +599,34 @@ fun OnboardingScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = ::registerCaregiver,
+                    enabled = !isRegistering,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .border(
+                            width = 1.dp,
+                            color = SecondaryRed,
+                            shape = RoundedCornerShape(10.dp)
+                        ),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ButtonRed,
+                        contentColor = SecondaryRed
+                    )
                 ) {
-                    Button(
-                        onClick = {
-                            registerCaregiver()
-                        },
-                        enabled = !isRegistering,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .border(
-                                width = 1.dp,
-                                color = SecondaryRed,
-                                shape = RoundedCornerShape(10.dp)
-                            ),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ButtonRed,
-                            contentColor = SecondaryRed
-                        )
-                    ) {
-                        Text(
-                            text = "Next",
-                            fontFamily = Salsa,
-                            fontSize = 12.sp,
-                            color = SecondaryRed
-                        )
-                    }
+                    Text(
+                        text = "Next",
+                        fontFamily = Salsa,
+                        fontSize = 12.sp,
+                        color = SecondaryRed
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
         }
     }
 }
@@ -685,7 +676,7 @@ fun OnboardingField(
             if (isPassword) {
                 PasswordVisualTransformation()
             } else {
-                androidx.compose.ui.text.input.VisualTransformation.None
+                VisualTransformation.None
             },
         shape = RoundedCornerShape(10.dp),
         colors = OutlinedTextFieldDefaults.colors(

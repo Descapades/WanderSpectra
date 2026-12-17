@@ -1,7 +1,11 @@
 package com.wanderspectra.app
 
 
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -10,8 +14,10 @@ import java.net.URL
 class SightingReportRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-    private val sightingWorkerUrl =
-        "https://wanderspectra-alerts.destin-champlin.workers.dev/submit-sighting"
+    private companion object {
+        const val SIGHTING_WORKER_URL =
+            "https://wanderspectra-alerts.destin-champlin.workers.dev/submit-sighting"
+    }
 
     fun submitReport(
         report: SightingReport,
@@ -67,30 +73,24 @@ class SightingReportRepository(
 
                 val reportRef = db.collection("sightingReports").document()
 
-                val reportData = report.copy(
-                    id = reportRef.id,
-                    reporterId = reporterId,
-                    submittedAt = null
-                )
-
-                val data = mutableMapOf<String, Any?>(
-                    "id" to reportData.id,
-                    "communityAlertId" to reportData.communityAlertId,
-                    "reporterId" to reportData.reporterId,
-                    "latitude" to reportData.latitude,
-                    "longitude" to reportData.longitude,
-                    "locationDescription" to reportData.locationDescription,
-                    "sightingTime" to reportData.sightingTime,
-                    "direction" to reportData.direction,
-                    "details" to reportData.details,
-                    "submittedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                val data = mapOf<String, Any?>(
+                    "id" to reportRef.id,
+                    "communityAlertId" to report.communityAlertId,
+                    "reporterId" to reporterId,
+                    "latitude" to report.latitude,
+                    "longitude" to report.longitude,
+                    "locationDescription" to report.locationDescription,
+                    "sightingTime" to report.sightingTime,
+                    "direction" to report.direction,
+                    "details" to report.details,
+                    "submittedAt" to FieldValue.serverTimestamp()
                 )
 
                 reportRef.set(data)
                     .addOnSuccessListener {
                         notifyWorker(reportRef.id) { notified ->
                             if (!notified) {
-                                android.util.Log.w(
+                                Log.w(
                                     "SightingReport",
                                     "Sighting saved, but caregiver notification failed."
                                 )
@@ -122,9 +122,15 @@ class SightingReportRepository(
     }
 
     private fun notifyWorker(reportId: String, onResult: (Boolean) -> Unit) {
-        FirebaseAuth.getInstance().currentUser
-            ?.getIdToken(false)
-            ?.addOnSuccessListener { tokenResult ->
+        val currentUser = FirebaseAuth.getInstance().currentUser
+
+        if (currentUser == null) {
+            onResult(false)
+            return
+        }
+
+        currentUser.getIdToken(false)
+            .addOnSuccessListener { tokenResult ->
                 val idToken = tokenResult.token
 
                 if (idToken == null) {
@@ -134,9 +140,10 @@ class SightingReportRepository(
 
                 Thread {
                     var connection: HttpURLConnection? = null
+                    val mainHandler = Handler(Looper.getMainLooper())
 
                     try {
-                        connection = URL(sightingWorkerUrl)
+                        connection = URL(SIGHTING_WORKER_URL)
                             .openConnection() as HttpURLConnection
 
                         connection.requestMethod = "POST"
@@ -162,20 +169,18 @@ class SightingReportRepository(
 
                         val success = connection.responseCode in 200..299
 
-                        android.os.Handler(
-                            android.os.Looper.getMainLooper()
-                        ).post {
+                        mainHandler.post {
                             onResult(success)
                         }
                     } catch (e: Exception) {
-                        android.util.Log.e(
+                        Log.e(
                             "SightingReport",
                             "Worker notification request failed",
                             e
                         )
 
-                        android.os.Handler(
-                            android.os.Looper.getMainLooper()
+                        Handler(
+                            Looper.getMainLooper()
                         ).post {
                             onResult(false)
                         }
@@ -184,7 +189,7 @@ class SightingReportRepository(
                     }
                 }.start()
             }
-            ?.addOnFailureListener {
+            .addOnFailureListener {
                 onResult(false)
             }
     }

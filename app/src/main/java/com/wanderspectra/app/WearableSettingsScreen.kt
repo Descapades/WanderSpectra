@@ -1,6 +1,9 @@
 package com.wanderspectra.app
 
 
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,45 +17,48 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.wearable.Node
+import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.ButtonRed
+import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
+import com.wanderspectra.app.ui.theme.SafeMint
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
+import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.layout.size
-import android.os.Handler
-import android.os.Looper
 import java.util.concurrent.atomic.AtomicBoolean
 
-private val WearableRed = Color(0xFFC34A5B)
-private val WearableButtonBlue = Color(0xFFA9C8D9)
-private val WearableCream = Color(0xFFEDEBE2)
+private val WearableCardShape = RoundedCornerShape(14.dp)
+private val WearableButtonShape = RoundedCornerShape(8.dp)
+private val WearableButtonBorder = BorderStroke(1.dp, PrimaryBlue)
 
 @Composable
 fun WearableSettingsContent(
@@ -62,7 +68,8 @@ fun WearableSettingsContent(
         modifier = Modifier
             .fillMaxSize()
             .padding(
-                top = 12.dp)
+                top = 12.dp
+            )
             .verticalScroll(rememberScrollState())
     ) {
         Text(
@@ -84,7 +91,7 @@ fun WearableSettingsContent(
 }
 
 @Composable
-fun ChildWearableCard(
+private fun ChildWearableCard(
     child: ChildProfile
 ) {
     var showDeviceSelection by remember { mutableStateOf(false) }
@@ -101,9 +108,9 @@ fun ChildWearableCard(
         .ifBlank { child.fullName }
     val childId = child.childId
 
-    LaunchedEffect(child.childId) {
+    LaunchedEffect(childId) {
         wearableRepository.getWearable(
-            childId = child.childId,
+            childId = childId,
             onSuccess = { wearable ->
                 if (wearable != null) {
                     connectedDeviceName = wearable.deviceName
@@ -114,7 +121,7 @@ fun ChildWearableCard(
                 }
             },
             onFailure = { exception ->
-                android.util.Log.e(
+                Log.e(
                     "WearableFirestore",
                     "Failed to retrieve wearable",
                     exception
@@ -133,7 +140,7 @@ fun ChildWearableCard(
             longitude = longitude,
             onDisconnectDevice = {
                 wearableRepository.updateWearableConnection(
-                    childId = child.childId,
+                    childId = childId,
                     connected = false,
                     onSuccess = {
                         if (CaregiverNotificationPreferences.isWearableDisconnectedEnabled(context)) {
@@ -151,7 +158,7 @@ fun ChildWearableCard(
                         longitude = null
                     },
                     onFailure = { exception ->
-                        android.util.Log.e(
+                        Log.e(
                             "WearableFirestore",
                             "Failed to disconnect wearable",
                             exception
@@ -176,7 +183,6 @@ fun ChildWearableCard(
                 val wearable = Wearable(
                     deviceId = deviceId,
                     deviceName = deviceName,
-                    deviceType = "Wear OS Device",
                     batteryLevel = battery,
                     connected = true,
                     lastSync = System.currentTimeMillis(),
@@ -186,12 +192,12 @@ fun ChildWearableCard(
                 )
 
                 wearableRepository.saveWearable(
-                    childId = child.childId,
+                    childId = childId,
                     wearable = wearable,
                     onSuccess = {
                     },
                     onFailure = { exception ->
-                        android.util.Log.e(
+                        Log.e(
                             "WearableFirestore",
                             "Failed to save wearable",
                             exception
@@ -213,7 +219,7 @@ fun ChildWearableCard(
 }
 
 @Composable
-fun WearableNotConnectedScreen(
+private fun WearableNotConnectedScreen(
     childName: String,
     onFindDevice: () -> Unit
 ) {
@@ -223,13 +229,13 @@ fun WearableNotConnectedScreen(
             .fillMaxSize()
             .padding(16.dp)
             .background(
-                color = WearableCream,
-                shape = RoundedCornerShape(14.dp)
+                color = CardCream,
+                shape = WearableCardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(14.dp)
+                shape = WearableCardShape
             )
             .padding(16.dp)
     ) {
@@ -257,7 +263,7 @@ fun WearableNotConnectedScreen(
 
                 Text(
                     text = "●",
-                    color = WearableRed,
+                    color = EmergencyRed,
                     fontSize = 30.sp
                 )
 
@@ -265,7 +271,7 @@ fun WearableNotConnectedScreen(
 
                 Text(
                     text = "Not Connected",
-                    color = WearableRed,
+                    color = EmergencyRed,
                     fontFamily = Salsa,
                     fontSize = 22.sp
                 )
@@ -302,13 +308,10 @@ fun WearableNotConnectedScreen(
                     .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = PrimaryBlue
-                ),
+                shape = WearableButtonShape,
+                border = WearableButtonBorder,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = WearableButtonBlue,
+                    containerColor = ButtonBlue,
                     contentColor = SecondaryBlue
                 )
             ) {
@@ -323,12 +326,17 @@ fun WearableNotConnectedScreen(
 }
 
 @Composable
-fun ConnectWearableScreen(
+private fun ConnectWearableScreen(
     childName: String,
     childId: String,
     onDeviceConnected: (String, String, Int, Double?, Double?) -> Unit
 ) {
     val context = LocalContext.current
+
+    val wearableButtonColors = ButtonDefaults.buttonColors(
+        containerColor = ButtonBlue,
+        contentColor = SecondaryBlue
+    )
 
     var availableDevices by remember {
         mutableStateOf<List<Node>>(emptyList())
@@ -339,12 +347,12 @@ fun ConnectWearableScreen(
     }
 
     var searching by remember { mutableStateOf(true) }
-    var searchVersion by remember { mutableStateOf(0) }
+    var searchVersion by remember { mutableIntStateOf(0) }
     var connecting by remember { mutableStateOf(false) }
     var connectionError by remember { mutableStateOf<String?>(null) }
 
     val screenActive = remember {
-        java.util.concurrent.atomic.AtomicBoolean(true)
+        AtomicBoolean(true)
     }
 
     DisposableEffect(Unit) {
@@ -398,13 +406,13 @@ fun ConnectWearableScreen(
             .fillMaxSize()
             .padding(16.dp)
             .background(
-                color = WearableCream,
-                shape = RoundedCornerShape(14.dp)
+                color = CardCream,
+                shape = WearableCardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(14.dp)
+                shape = WearableCardShape
             )
             .padding(16.dp)
     ) {
@@ -429,7 +437,7 @@ fun ConnectWearableScreen(
             ) {
                 Text(
                     text = "●",
-                    color = WearableRed,
+                    color = EmergencyRed,
                     fontSize = 30.sp
                 )
 
@@ -437,7 +445,7 @@ fun ConnectWearableScreen(
 
                 Text(
                     text = "Not Connected",
-                    color = WearableRed,
+                    color = EmergencyRed,
                     fontFamily = Salsa,
                     fontSize = 22.sp
                 )
@@ -456,7 +464,7 @@ fun ConnectWearableScreen(
 
             Text(
                 text = "Available Devices:",
-                color = WearableRed,
+                color = EmergencyRed,
                 fontFamily = Salsa,
                 fontSize = 16.sp
             )
@@ -515,7 +523,7 @@ fun ConnectWearableScreen(
                                 selectedDevice = node
                             },
                             colors = RadioButtonDefaults.colors(
-                                selectedColor = Color(0xFF1C4B76)
+                                selectedColor = SecondaryBlue
                             )
                         )
 
@@ -540,9 +548,7 @@ fun ConnectWearableScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(48.dp))
-
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(72.dp))
 
             Button(
                 onClick = { searchVersion++ },
@@ -551,15 +557,9 @@ fun ConnectWearableScreen(
                     .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = PrimaryBlue
-                ),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = WearableButtonBlue,
-                    contentColor = SecondaryBlue
-                )
+                shape = WearableButtonShape,
+                border = WearableButtonBorder,
+                colors = wearableButtonColors
             ) {
                 Text(
                     text = if (searching) "Searching..." else "Search Again",
@@ -608,15 +608,9 @@ fun ConnectWearableScreen(
                     .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = PrimaryBlue
-                ),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = WearableButtonBlue,
-                    contentColor = SecondaryBlue
-                )
+                shape = WearableButtonShape,
+                border = WearableButtonBorder,
+                colors = wearableButtonColors
             ) {
                 Text(
                     text = "Connect Device",
@@ -631,28 +625,26 @@ fun ConnectWearableScreen(
 }
 
 @Composable
-fun WearableConnectedScreen(
+private fun WearableConnectedScreen(
     childName: String,
     deviceName: String,
     batteryLevel: Int,
-    latitude: Double? = null,
-    longitude: Double? = null,
+    latitude: Double?,
+    longitude: Double?,
     onDisconnectDevice: () -> Unit
 ) {
-    val connectedGreen = Color(0xFF8EDCB4)
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
             .background(
-                color = WearableCream,
-                shape = RoundedCornerShape(14.dp)
+                color = CardCream,
+                shape = WearableCardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(14.dp)
+                shape = WearableCardShape
             )
             .padding(16.dp)
     ) {
@@ -678,7 +670,7 @@ fun WearableConnectedScreen(
 
                 Text(
                     text = "●",
-                    color = connectedGreen,
+                    color = SafeMint,
                     fontSize = 22.sp
                 )
 
@@ -686,7 +678,7 @@ fun WearableConnectedScreen(
 
                 Text(
                     text = "Connected",
-                    color = connectedGreen,
+                    color = SafeMint,
                     fontFamily = Salsa,
                     fontSize = 22.sp
                 )
@@ -726,7 +718,7 @@ fun WearableConnectedScreen(
             Text(
                 text = "Device Name:",
                 modifier = Modifier.padding(start = 20.dp),
-                color = WearableRed,
+                color = EmergencyRed,
                 fontFamily = Salsa,
                 fontSize = 16.sp
             )
@@ -744,7 +736,7 @@ fun WearableConnectedScreen(
             Text(
                 text = "Wearable Location:",
                 modifier = Modifier.padding(start = 20.dp),
-                color = WearableRed,
+                color = EmergencyRed,
                 fontFamily = Salsa,
                 fontSize = 16.sp
             )
@@ -766,7 +758,7 @@ fun WearableConnectedScreen(
             Text(
                 text = "Last Sync:",
                 modifier = Modifier.padding(start = 20.dp),
-                color = WearableRed,
+                color = EmergencyRed,
                 fontFamily = Salsa,
                 fontSize = 16.sp
             )
@@ -787,14 +779,11 @@ fun WearableConnectedScreen(
                     .fillMaxWidth(0.85f)
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = Color(0xFFA72A3C)
-                ),
+                shape = WearableButtonShape,
+                border = WearableButtonBorder,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE2A0A2),
-                    contentColor = Color(0xFFA72A3C)
+                    containerColor = ButtonRed,
+                    contentColor = SecondaryRed
                 ),
                 contentPadding = PaddingValues(
                     horizontal = 16.dp,
@@ -804,8 +793,7 @@ fun WearableConnectedScreen(
                 Text(
                     text = "Disconnect Device",
                     fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    color = Color(0xFFA72A3C)
+                    fontSize = 16.sp
                 )
             }
         }

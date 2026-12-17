@@ -1,4 +1,3 @@
-
 package com.wanderspectra.app
 
 import androidx.compose.foundation.BorderStroke
@@ -44,7 +43,6 @@ import com.wanderspectra.app.ui.theme.TanSongbird
 @Composable
 fun SafetyCircleMemberDetailsScreen(
     member: SafetyCircleMember,
-    onBack: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -62,7 +60,9 @@ fun SafetyCircleMemberDetailsScreen(
         repository.getAssignedChildIds(
             memberId = member.memberId,
             onSuccess = { childIds ->
-                assignedChildIds = childIds.ifEmpty { member.childId.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet() }
+                assignedChildIds = childIds.ifEmpty {
+                    member.childId.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet()
+                }
                 assignmentsLoading = false
             },
             onError = { exception ->
@@ -84,6 +84,8 @@ fun SafetyCircleMemberDetailsScreen(
             }
         )
     }
+    val cardShape = RoundedCornerShape(12.dp)
+    val buttonShape = RoundedCornerShape(9.dp)
 
     Column(
         modifier = Modifier
@@ -92,12 +94,12 @@ fun SafetyCircleMemberDetailsScreen(
             .verticalScroll(rememberScrollState())
             .background(
                 color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .padding(20.dp)
     ) {
@@ -120,108 +122,34 @@ fun SafetyCircleMemberDetailsScreen(
             fontSize = 24.sp
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Relationship: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(member.relationship)
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
-        )
-
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Phone: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(member.phone)
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
-        )
-
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Email: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(member.email)
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
-        )
+        MemberDetail("Relationship", member.relationship)
+        MemberDetail("Phone", member.phone)
+        MemberDetail("Email", member.email)
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Address: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(member.address)
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
-        )
+        MemberDetail("Address", member.address)
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Status: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(if (member.isActive) "Active" else "Inactive")
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
+        MemberDetail(
+            "Status",
+            if (member.isActive) "Active" else "Inactive"
         )
 
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Elopement Alerts: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(if (member.elopementAlertsEnabled) "On" else "Off")
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
+        MemberDetail(
+            "Elopement Alerts",
+            if (member.elopementAlertsEnabled) "On" else "Off"
         )
 
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = EmergencyRed)) {
-                    append("Location Access: ")
-                }
-                withStyle(SpanStyle(color = PrimaryBlue)) {
-                    append(
-                        when (member.locationAccess) {
-                            "ALWAYS" -> "Always"
-                            "DURING_ELOPEMENT" -> "During Elopement"
-                            "NEVER" -> "Never"
-                            else -> member.locationAccess
-                        }
-                    )
-                }
-            },
-            fontFamily = Salsa,
-            fontSize = 20.sp
+        MemberDetail(
+            "Location Access",
+            when (member.locationAccess) {
+                "ALWAYS" -> "Always"
+                "DURING_ELOPEMENT" -> "During Elopement"
+                "NEVER" -> "Never"
+                else -> member.locationAccess
+            }
         )
 
         Text(
@@ -278,7 +206,7 @@ fun SafetyCircleMemberDetailsScreen(
                 .fillMaxWidth(0.85f)
                 .align(Alignment.CenterHorizontally)
                 .height(48.dp),
-            shape = RoundedCornerShape(9.dp),
+            shape = buttonShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue,
                 contentColor = SecondaryBlue
@@ -316,6 +244,22 @@ fun SafetyCircleMemberDetailsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun MemberDetail(label: String, value: String) {
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(color = EmergencyRed)) {
+                append("$label: ")
+            }
+            withStyle(SpanStyle(color = PrimaryBlue)) {
+                append(value)
+            }
+        },
+        fontFamily = Salsa,
+        fontSize = 20.sp
+    )
 }
 
 

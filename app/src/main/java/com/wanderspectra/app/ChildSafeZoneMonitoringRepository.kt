@@ -7,8 +7,7 @@ class ChildSafeZoneMonitoringRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     fun get(
-        childId: String,
-        onDone: (ChildSafeZoneMonitoring?) -> Unit
+        childId: String, onDone: (ChildSafeZoneMonitoring?) -> Unit
     ) {
         val caregiverId = FirebaseAuth.getInstance().currentUser?.uid
 
@@ -17,13 +16,9 @@ class ChildSafeZoneMonitoringRepository(
             return
         }
 
-        db.collection("childSafeZoneMonitoring")
-            .document(childId)
-            .get()
+        db.collection("childSafeZoneMonitoring").document(childId).get()
             .addOnSuccessListener { document ->
-                if (!document.exists() ||
-                    document.getString("caregiverId") != caregiverId
-                ) {
+                if (!document.exists() || document.getString("caregiverId") != caregiverId) {
                     onDone(null)
                 } else {
                     onDone(
@@ -35,17 +30,14 @@ class ChildSafeZoneMonitoringRepository(
                         )
                     )
                 }
-            }
-            .addOnFailureListener {
+            }.addOnFailureListener {
                 onDone(null)
             }
 
     }
+
     fun setMonitoring(
-        childId: String,
-        safeZoneId: String,
-        enabled: Boolean,
-        onDone: (Boolean, String) -> Unit
+        childId: String, safeZoneId: String, enabled: Boolean, onDone: (Boolean, String) -> Unit
     ) {
         val caregiverId = FirebaseAuth.getInstance().currentUser?.uid
 
@@ -59,8 +51,7 @@ class ChildSafeZoneMonitoringRepository(
             return
         }
 
-        val monitoringRef = db.collection("childSafeZoneMonitoring")
-            .document(childId)
+        val monitoringRef = db.collection("childSafeZoneMonitoring").document(childId)
 
         val zoneRef = if (safeZoneId.isNotBlank()) {
             db.collection("safeZones").document(safeZoneId)
@@ -72,9 +63,7 @@ class ChildSafeZoneMonitoringRepository(
             if (zoneRef != null) {
                 val zone = transaction.get(zoneRef)
 
-                if (!zone.exists() ||
-                    zone.getString("caregiverId") != caregiverId
-                ) {
+                if (!zone.exists() || zone.getString("caregiverId") != caregiverId) {
                     throw IllegalStateException(
                         "Safe Zone not found or access denied."
                     )
@@ -89,11 +78,9 @@ class ChildSafeZoneMonitoringRepository(
             )
 
             transaction.set(monitoringRef, data)
-        }
-            .addOnSuccessListener {
+        }.addOnSuccessListener {
                 onDone(true, "Child monitoring updated.")
-            }
-            .addOnFailureListener { error ->
+            }.addOnFailureListener { error ->
                 onDone(false, error.message ?: "Monitoring update failed.")
             }
     }

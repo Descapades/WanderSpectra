@@ -20,24 +20,19 @@ object WearSafeZoneStorage {
             put("monitoringEnabled", safeZone.monitoringEnabled)
         }
 
-        val saved = context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).edit()
+        val saved = getSafeZonePreferences(context)
+            .edit()
             .putString(SAFEZONE_KEY, json.toString())
             .commit()
 
-        if (saved) {
-        } else {
+        if (!saved) {
             Log.e(TAG, "Failed to save Safe Zone locally")
         }
     }
 
     fun restore(context: Context) {
-        val savedJson = context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).getString(SAFEZONE_KEY, null) ?: return
+        val savedJson = getSafeZonePreferences(context)
+            .getString(SAFEZONE_KEY, null) ?: return
 
         try {
             val json = JSONObject(savedJson)
@@ -70,19 +65,19 @@ object WearSafeZoneStorage {
     }
 
     fun clear(context: Context): Boolean {
-        val cleared = context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        ).edit()
+        val cleared = getSafeZonePreferences(context)
+            .edit()
             .remove(SAFEZONE_KEY)
             .commit()
 
-        if (cleared) {
-        } else {
+        if (!cleared) {
             Log.e(TAG, "Failed to remove saved Safe Zone")
         }
 
         return cleared
     }
+
+    private fun getSafeZonePreferences(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }
 

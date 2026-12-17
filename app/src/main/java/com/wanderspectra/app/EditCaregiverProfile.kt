@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,21 +33,13 @@ import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
-import androidx.compose.foundation.layout.imePadding
 
 
 @Composable
 fun EditCaregiverProfile(
-    caregiver: Map<String, Any>,
-    onBack: () -> Unit,
-    onSave: (
-        phone: String,
-        location: String,
-        relationship: String,
-        currentPassword: String,
-        newPassword: String
-    ) -> Unit,
-    isSaving: Boolean = false
+    caregiver: Map<String, Any>, onSave: (
+        phone: String, location: String, relationship: String, currentPassword: String, newPassword: String
+    ) -> Unit, isSaving: Boolean = false
 ) {
     var phone by remember(caregiver) {
         mutableStateOf(caregiver["phone"] as? String ?: "")
@@ -67,13 +60,10 @@ fun EditCaregiverProfile(
             .verticalScroll(rememberScrollState())
             .imePadding()
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
@@ -89,22 +79,19 @@ fun EditCaregiverProfile(
             placeholder = "Phone Number",
             value = phone,
             keyboardType = KeyboardType.Phone,
-            onValueChange = { phone = it }
-        )
+            onValueChange = { phone = it })
 
         OnboardingField(
             label = "Enter Location",
             placeholder = "Location",
             value = location,
-            onValueChange = { location = it }
-        )
+            onValueChange = { location = it })
 
         OnboardingField(
             label = "Relationship to Child",
             placeholder = "Relationship",
             value = relationship,
-            onValueChange = { relationship = it }
-        )
+            onValueChange = { relationship = it })
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -120,22 +107,19 @@ fun EditCaregiverProfile(
             placeholder = "Current Password",
             value = currentPassword,
             isPassword = true,
-            onValueChange = { currentPassword = it }
-        )
+            onValueChange = { currentPassword = it })
 
         OnboardingField(
             label = "New Password",
             placeholder = "New Password",
             value = newPassword,
             isPassword = true,
-            onValueChange = { newPassword = it }
-        )
+            onValueChange = { newPassword = it })
 
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
         ) {
             Button(
                 onClick = {

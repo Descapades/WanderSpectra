@@ -4,7 +4,7 @@ import android.location.Location
 
 object CommunityAlertLocationUtils {
 
-    fun isWithinRadius(
+    private fun isWithinRadius(
         alertLatitude: Double,
         alertLongitude: Double,
         participantLatitude: Double,
@@ -14,22 +14,14 @@ object CommunityAlertLocationUtils {
 
         if (radiusKm <= 0.0) return false
 
-        if (alertLatitude !in -90.0..90.0 ||
-            participantLatitude !in -90.0..90.0 ||
-            alertLongitude !in -180.0..180.0 ||
-            participantLongitude !in -180.0..180.0
-        ) {
+        if (alertLatitude !in -90.0..90.0 || participantLatitude !in -90.0..90.0 || alertLongitude !in -180.0..180.0 || participantLongitude !in -180.0..180.0) {
             return false
         }
 
         val results = FloatArray(1)
 
         Location.distanceBetween(
-            alertLatitude,
-            alertLongitude,
-            participantLatitude,
-            participantLongitude,
-            results
+            alertLatitude, alertLongitude, participantLatitude, participantLongitude, results
         )
 
         val distanceKm = results[0] / 1000.0

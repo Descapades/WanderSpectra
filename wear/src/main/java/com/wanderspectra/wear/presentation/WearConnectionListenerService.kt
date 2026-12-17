@@ -3,6 +3,7 @@ package com.wanderspectra.wear.presentation
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.BatteryManager
 import android.os.Build
@@ -10,6 +11,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
@@ -30,15 +32,18 @@ class WearConnectionListenerService : WearableListenerService() {
         private const val LOCATION_PATH = "/wanderspectra/location"
         private const val LOCATION_RESPONSE_PATH = "/wanderspectra/location_response"
         private const val LOCATION_PRIVACY_PATH = "/wanderspectra/location/privacy"
-        private const val LOCATION_PRIVACY_RESPONSE_PATH = "/wanderspectra/location/privacy_response"
+        private const val LOCATION_PRIVACY_RESPONSE_PATH =
+            "/wanderspectra/location/privacy_response"
         private const val PLAY_SOUND_PATH = "/wanderspectra/play_sound"
         private const val STOP_SOUND_PATH = "/wanderspectra/stop_sound"
         private const val ELOPEMENT_PATH = "/wanderspectra/elopement"
         private const val SAFEZONE_PATH = "/wanderspectra/safezone"
         private const val SAFEZONE_DELETE_PATH = "/wanderspectra/safezone/delete"
+        private const val SAFEZONE_STATE_PATH = "/wanderspectra/safezone/state"
         private const val OPEN_APP_PATH = "/wanderspectra/open_app"
         private var alarmPlayer: MediaPlayer? = null
         private var alarmVibrator: Vibrator? = null
+        private var originalAlarmVolume: Int? = null
         private val alarmLock = Any()
     }
 
@@ -50,6 +55,7 @@ class WearConnectionListenerService : WearableListenerService() {
 
     override fun onCreate() {
         super.onCreate()
+        WearSafetyStateRepository.restoreCaregiverElopementState(this)
         WearSafeZoneStorage.restore(this)
 
         Wearable.getDataClient(this)
@@ -57,7 +63,7 @@ class WearConnectionListenerService : WearableListenerService() {
             .addOnSuccessListener { dataItems ->
                 try {
                     for (item in dataItems) {
-                        if (item.uri.path != "/wanderspectra/safezone/state") {
+                        if (item.uri.path != SAFEZONE_STATE_PATH) {
                             continue
                         }
 
@@ -95,7 +101,7 @@ class WearConnectionListenerService : WearableListenerService() {
 
             val item = event.dataItem
 
-            if (item.uri.path == "/wanderspectra/safezone/state") {
+            if (item.uri.path == SAFEZONE_STATE_PATH) {
                 val dataMap = DataMapItem.fromDataItem(item).dataMap
                 val deleted = dataMap.getBoolean("deleted", false)
                 val zoneId = dataMap.getString("zoneId") ?: ""
@@ -168,58 +174,13 @@ class WearConnectionListenerService : WearableListenerService() {
                     }
                 }
 
-                if (messageEvent.path == LOCATION_PATH ||
-                    messageEvent.path == CONNECT_PATH
-                ) {
-                    val caregiverNodeId = getSharedPreferences(
-                        "wanderspectra_connection",
-                        Context.MODE_PRIVATE
-                    ).getString("caregiverNodeId", null)
-
-                    if (caregiverNodeId != messageEvent.sourceNodeId) {
-                        Log.w(TAG, "Ignoring unauthorized location request")
-                        return
-                    }
-
-                    try {
-                        val request = JSONObject(
-                            messageEvent.data.toString(Charsets.UTF_8)
-                        )
-
-                        if (request.has("locationPrivacyEnabled")) {
-                            val enabled = request.getBoolean("locationPrivacyEnabled")
-                            val currentEnabled =
-                                WearLocationPreferences.isLocationEnabled(this)
-
-                            if (enabled != currentEnabled &&
-                                (enabled || !WearSafetyStateRepository.isElopementDetected.value)
-                            ) {
-                                if (WearLocationPreferences.setLocationEnabled(this, enabled)) {
-                                    Log.d(TAG, "Location privacy synchronized: enabled=$enabled")
-                                    val serviceIntent = Intent(
-                                        this,
-                                        WearGeofenceMonitoringService::class.java
-                                    )
-
-                                    if (!enabled) {
-                                        stopService(serviceIntent)
-                                    } else if (WearLocationManager.hasLocationPermission(this)) {
-                                        try {
-                                            androidx.core.content.ContextCompat
-                                                .startForegroundService(this, serviceIntent)
-                                        } catch (e: Exception) {
-                                            Log.e(TAG, "Unable to restart monitoring", e)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Unable to synchronize location privacy", e)
-                    }
-                }
-
                 val batteryLevel = getBatteryLevel()
+
+                val responsePath = if (messageEvent.path == LOCATION_PATH) {
+                    LOCATION_RESPONSE_PATH
+                } else {
+                    CONNECTED_PATH
+                }
 
                 val includeLocation = try {
                     JSONObject(
@@ -239,13 +200,6 @@ class WearConnectionListenerService : WearableListenerService() {
                         put("accuracy", 0.0)
                         put("timestamp", 0L)
                     }
-
-                    val responsePath =
-                        if (messageEvent.path == LOCATION_PATH) {
-                            LOCATION_RESPONSE_PATH
-                        } else {
-                            CONNECTED_PATH
-                        }
 
                     Wearable.getMessageClient(this)
                         .sendMessage(
@@ -288,8 +242,6 @@ class WearConnectionListenerService : WearableListenerService() {
                     }
 
                     val responseData = responseJson.toString().toByteArray(Charsets.UTF_8)
-                    val responsePath =
-                        if (messageEvent.path == LOCATION_PATH) LOCATION_RESPONSE_PATH else CONNECTED_PATH
 
                     Wearable.getMessageClient(this)
                         .sendMessage(
@@ -325,7 +277,7 @@ class WearConnectionListenerService : WearableListenerService() {
             }
 
             PLAY_SOUND_PATH -> {
-                playWearableSound(this)
+                playWearableSound()
             }
 
             STOP_SOUND_PATH -> {
@@ -333,12 +285,25 @@ class WearConnectionListenerService : WearableListenerService() {
             }
 
             ELOPEMENT_PATH -> {
-                val payload = messageEvent.data.toString(Charsets.UTF_8).lowercase()
-                val isElopement =
-                    payload.contains("true") || payload.contains("start") || payload.contains("exited") || payload.contains(
-                        "elopement"
-                    )
-                WearSafetyStateRepository.setElopementDetected(isElopement)
+                val caregiverNodeId = getSharedPreferences(
+                    "wanderspectra_connection",
+                    Context.MODE_PRIVATE
+                ).getString("caregiverNodeId", null)
+
+                if (caregiverNodeId.isNullOrBlank() ||
+                    caregiverNodeId != messageEvent.sourceNodeId
+                ) {
+                    Log.w(TAG, "Ignoring unauthorized elopement command")
+                    return
+                }
+
+                val payload = messageEvent.data.toString(Charsets.UTF_8).trim()
+
+                when (payload) {
+                    "true" -> WearSafetyStateRepository.setElopementDetected(this, true)
+                    "false" -> WearSafetyStateRepository.setElopementDetected(this, false)
+                    else -> Log.w(TAG, "Invalid elopement command: $payload")
+                }
             }
 
             SAFEZONE_DELETE_PATH -> {
@@ -399,28 +364,31 @@ class WearConnectionListenerService : WearableListenerService() {
                     if (!WearLocationPreferences.isLocationEnabled(this) ||
                         !WearLocationManager.hasLocationPermission(this)
                     ) {
-                        Log.d(TAG, "Monitoring not started: location sharing or permission disabled")
+                        Log.d(
+                            TAG,
+                            "Monitoring not started: location sharing or permission disabled"
+                        )
                         return
                     }
 
-                        val serviceIntent = Intent(
+                    val serviceIntent = Intent(
+                        this,
+                        WearGeofenceMonitoringService::class.java
+                    )
+
+                    try {
+                        ContextCompat.startForegroundService(
                             this,
-                            WearGeofenceMonitoringService::class.java
+                            serviceIntent
                         )
 
-                        try {
-                            androidx.core.content.ContextCompat.startForegroundService(
-                                this,
-                                serviceIntent
-                            )
-
-                        } catch (e: Exception) {
-                            Log.e(
-                                TAG,
-                                "Unable to start monitoring service from background",
-                                e
-                            )
-                        }
+                    } catch (e: Exception) {
+                        Log.e(
+                            TAG,
+                            "Unable to start monitoring service from background",
+                            e
+                        )
+                    }
 
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to parse safezone payload", e)
@@ -473,8 +441,7 @@ class WearConnectionListenerService : WearableListenerService() {
                             WearLocationManager.hasLocationPermission(this)
                         ) {
                             try {
-                                androidx.core.content.ContextCompat
-                                    .startForegroundService(this, serviceIntent)
+                                ContextCompat.startForegroundService(this, serviceIntent)
                             } catch (e: Exception) {
                                 Log.e(TAG, "Unable to restart monitoring", e)
                             }
@@ -538,20 +505,48 @@ class WearConnectionListenerService : WearableListenerService() {
                 alarmVibrator = null
             }
 
+            try {
+                originalAlarmVolume?.let { volume ->
+                    val audioManager =
+                        getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+                    audioManager.setStreamVolume(
+                        AudioManager.STREAM_ALARM,
+                        volume,
+                        0
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to restore original alarm volume", e)
+            } finally {
+                originalAlarmVolume = null
+            }
+
             WearSafetyStateRepository.setPlayingSound(false)
         }
     }
 
-    private fun playWearableSound(context: Context) {
+    private fun playWearableSound() {
         synchronized(alarmLock) {
             if (alarmPlayer?.isPlaying == true) {
-
                 return
             }
 
             stopWearableAlarm()
 
             try {
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+                originalAlarmVolume = audioManager.getStreamVolume(
+                    AudioManager.STREAM_ALARM
+                )
+
+                audioManager.setStreamVolume(
+                    AudioManager.STREAM_ALARM,
+                    audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+                    0
+                )
+
                 val player = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -559,13 +554,13 @@ class WearConnectionListenerService : WearableListenerService() {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )
-                    val audioFile = context.resources.openRawResourceFd(R.raw.alert_sound)
-                    setDataSource(
-                        audioFile.fileDescriptor,
-                        audioFile.startOffset,
-                        audioFile.length
-                    )
-                    audioFile.close()
+                    resources.openRawResourceFd(R.raw.alert_sound).use { audioFile ->
+                        setDataSource(
+                            audioFile.fileDescriptor,
+                            audioFile.startOffset,
+                            audioFile.length
+                        )
+                    }
                     isLooping = true
                     prepare()
                 }
@@ -574,11 +569,11 @@ class WearConnectionListenerService : WearableListenerService() {
                 player.start()
 
                 val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vibratorManager = context.getSystemService(VibratorManager::class.java)
+                    val vibratorManager = getSystemService(VibratorManager::class.java)
                     vibratorManager.defaultVibrator
                 } else {
                     @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                    getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
                 }
                 alarmVibrator = vibrator
 

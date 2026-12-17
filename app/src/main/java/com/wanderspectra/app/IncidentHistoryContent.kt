@@ -1,4 +1,3 @@
-
 package com.wanderspectra.app
 
 import android.content.Context
@@ -189,7 +188,9 @@ private fun IncidentHistoryCard(
             null
         }
 
-    val statusText = when (incident.status.lowercase()) {
+    val normalizedStatus = incident.status.lowercase()
+
+    val statusText = when (normalizedStatus) {
         "open", "active" -> "Active"
         "closed", "resolved", "safe" -> "Resolved"
         else -> "Not recorded"
@@ -235,7 +236,7 @@ private fun IncidentHistoryCard(
 
         Text(
             text = "${formatIncidentTime(incident.startTime)} – " +
-                    if (incident.status.lowercase() in listOf("open", "active")) {
+                    if (normalizedStatus in listOf("open", "active")) {
                         "Now"
                     } else {
                         formatIncidentTime(incident.endTime)
@@ -259,7 +260,7 @@ private fun IncidentHistoryCard(
             Text(
                 text = if (
                     incident.type == "SAFE_ZONE_EXIT" &&
-                    incident.status.lowercase() in listOf("open", "active")
+                    normalizedStatus in listOf("open", "active")
                 ) {
                     "In progress"
                 } else {
@@ -298,7 +299,7 @@ private fun IncidentHistoryCard(
             val miles = meters / 1609.344
 
             String.format(
-                java.util.Locale.US,
+                Locale.US,
                 "%.2f miles",
                 miles
             )
@@ -350,7 +351,7 @@ private fun IncidentHistoryCard(
             )
         }
 
-        if (incident.status.lowercase() in listOf("closed", "resolved", "safe")) {
+        if (normalizedStatus in listOf("closed", "resolved", "safe")) {
             val resolutionText = when (incident.resolutionType) {
                 "RETURNED_TO_SAFE_ZONE" -> "Returned to Safe Zone"
                 "CAREGIVER_CONFIRMED_SAFE" -> "Manually Marked Safe"
@@ -413,7 +414,7 @@ fun getDestinationAddress(
 
         addresses?.firstOrNull()?.getAddressLine(0)
             ?: "Address unavailable"
-    } catch (exception: Exception) {
+    } catch (_: Exception) {
         "Address unavailable"
     }
 }

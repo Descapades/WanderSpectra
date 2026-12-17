@@ -14,7 +14,7 @@ import com.google.firebase.messaging.RemoteMessage
 
 class CommunityAlertMessagingService : FirebaseMessagingService() {
 
-    companion object {
+    private companion object {
         private const val CHANNEL_ID = "community_alerts"
     }
 
@@ -27,8 +27,7 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
                 val alertId = message.data["alertId"] ?: return
                 if (alertId.isBlank()) return
 
-                val foundSafe =
-                    message.data["type"] == "COMMUNITY_ALERT_RESOLVED"
+                val foundSafe = message.data["type"] == "COMMUNITY_ALERT_RESOLVED"
 
                 showCommunityAlertNotification(alertId, foundSafe)
             }
@@ -36,8 +35,7 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
 
             "LOW_BATTERY" -> {
                 val childName = message.data["childName"] ?: return
-                val batteryLevel = message.data["batteryLevel"]
-                    ?.toIntOrNull() ?: return
+                val batteryLevel = message.data["batteryLevel"]?.toIntOrNull() ?: return
 
                 if (childName.isBlank() || batteryLevel !in 0..20) return
 
@@ -51,8 +49,7 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
 
 
     private fun showLowBatteryNotification(
-        childName: String,
-        batteryLevel: Int
+        childName: String, batteryLevel: Int
     ) {
         CaregiverNotificationManager.sendCaregiverNotification(
             context = this,
@@ -62,10 +59,8 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
     }
 
 
-
     private fun showCommunityAlertNotification(
-        alertId: String,
-        foundSafe: Boolean
+        alertId: String, foundSafe: Boolean
     ) {
         val manager = getSystemService(
             NOTIFICATION_SERVICE
@@ -73,9 +68,7 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Community Alerts",
-                NotificationManager.IMPORTANCE_HIGH
+                CHANNEL_ID, "Community Alerts", NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Nearby missing child Community Alerts"
             }
@@ -83,21 +76,15 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
             manager.createNotificationChannel(channel)
         }
 
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
 
-        val launchIntent = packageManager
-            .getLaunchIntentForPackage(packageName)
-            ?.apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
 
         val pendingIntent = launchIntent?.let {
@@ -105,29 +92,21 @@ class CommunityAlertMessagingService : FirebaseMessagingService() {
                 this,
                 alertId.hashCode(),
                 it,
-                PendingIntent.FLAG_UPDATE_CURRENT or
-                        PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(
-                if (foundSafe) "WanderSpectra - Child Found Safe"
-                else "WanderSpectra Community Alert"
-            )
-            .setContentText(
-                if (foundSafe)
-                    "The child previously reported missing has been found safe. Thank you for helping keep our community safe."
-                else
-                    "A missing child alert has been issued in your area."
-            )
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .apply {
-                pendingIntent?.let { setContentIntent(it) }
-            }
-            .build()
+        val notification =
+            NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(
+                    if (foundSafe) "WanderSpectra - Child Found Safe"
+                    else "WanderSpectra Community Alert"
+                ).setContentText(
+                    if (foundSafe) "The child previously reported missing has been found safe. Thank you for helping keep our community safe."
+                    else "A missing child alert has been issued in your area."
+                ).setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).apply {
+                    pendingIntent?.let { setContentIntent(it) }
+                }.build()
 
         manager.notify(alertId.hashCode(), notification)
     }

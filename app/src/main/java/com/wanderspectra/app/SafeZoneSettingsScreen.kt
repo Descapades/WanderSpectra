@@ -1,6 +1,7 @@
 package com.wanderspectra.app
 
 import android.content.Context
+import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import android.os.Handler
@@ -22,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -49,6 +52,7 @@ import com.google.maps.android.compose.Circle
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
@@ -56,6 +60,7 @@ import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
+import com.wanderspectra.app.ui.theme.White
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,12 +69,12 @@ import java.util.Locale
 @Composable
 fun SafeZoneSettingsContent(
     childId: String,
-    editingZoneId: String? = null,
-    onSaveSuccess: () -> Unit = {},
-    onBack: () -> Unit
+    editingZoneId: String?,
+    onSaveSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val repository = remember { SafeZoneRepository() }
     var name by remember { mutableStateOf("Home") }
     var radiusText by remember { mutableStateOf("500") }
     var latText by remember { mutableStateOf("30.43") }
@@ -85,6 +90,16 @@ fun SafeZoneSettingsContent(
     var selectedDays by remember { mutableStateOf(setOf<String>()) }
     var startTime by remember { mutableStateOf("08:00") }
     var endTime by remember { mutableStateOf("20:00") }
+    val scheduleRadioColors = RadioButtonDefaults.colors(
+        selectedColor = SecondaryBlue,
+        unselectedColor = SecondaryBlue
+    )
+    val settingsShape = RoundedCornerShape(12.dp)
+    val settingsButtonColors = ButtonDefaults.buttonColors(
+        containerColor = ButtonBlue,
+        contentColor = SecondaryBlue
+    )
+    val settingsButtonBorder = BorderStroke(1.dp, PrimaryBlue)
 
     LaunchedEffect(Unit) {
         ChildProfileRepository().getChildProfiles(
@@ -104,7 +119,7 @@ fun SafeZoneSettingsContent(
 
     LaunchedEffect(editingZoneId) {
         if (editingZoneId != null) {
-            SafeZoneRepository().getById(editingZoneId) { zone ->
+            repository.getById(editingZoneId) { zone ->
                 if (zone != null) {
                     editingZone = zone
                     name = zone.name
@@ -128,7 +143,7 @@ fun SafeZoneSettingsContent(
                                 geocoder.getFromLocation(zone.lat, zone.lng, 1)
                                     ?.firstOrNull()
                                     ?.getAddressLine(0)
-                            } catch (e: Exception) {
+                            } catch (_: Exception) {
                                 null
                             }
                         }
@@ -150,12 +165,12 @@ fun SafeZoneSettingsContent(
             .verticalScroll(rememberScrollState())
             .background(
                 color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                shape = settingsShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                shape = settingsShape
             )
             .padding(20.dp)
     ) {
@@ -205,12 +220,12 @@ fun SafeZoneSettingsContent(
                                     )
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFF4681B2),
-                            checkedBorderColor = Color(0xFF4681B2),
-                            uncheckedThumbColor = Color.White,
-                            uncheckedTrackColor = Color(0xFFE2A0A2),
-                            uncheckedBorderColor = Color(0xFFC34A5B)
+                            checkedThumbColor = White,
+                            checkedTrackColor = PrimaryBlue,
+                            checkedBorderColor = PrimaryBlue,
+                            uncheckedThumbColor = White,
+                            uncheckedTrackColor = ButtonRed,
+                            uncheckedBorderColor = EmergencyRed
                         ),
                         modifier = Modifier.height(40.dp)
                     )
@@ -243,25 +258,19 @@ fun SafeZoneSettingsContent(
         ) {
             Text(text = "Schedule", color = SecondaryBlue, fontFamily = Salsa, fontSize = 14.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(
+                RadioButton(
                     selected = alwaysOn,
                     onClick = { alwaysOn = true },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = SecondaryBlue,
-                        unselectedColor = SecondaryBlue
-                    )
+                    colors = scheduleRadioColors
                 )
                 Text("Always On", color = SecondaryBlue, fontFamily = Salsa)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(
+                RadioButton(
                     selected = !alwaysOn,
                     onClick = { alwaysOn = false },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = SecondaryBlue,
-                        unselectedColor = SecondaryBlue
-                    )
+                    colors = scheduleRadioColors
                 )
                 Text("Custom", color = SecondaryBlue, fontFamily = Salsa)
             }
@@ -270,15 +279,16 @@ fun SafeZoneSettingsContent(
                 val days = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
                 days.forEach { day ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(
-                            checked = selectedDays.contains(day),
+                        Checkbox(
+                            checked = day in selectedDays,
                             onCheckedChange = { checked ->
-                                selectedDays = if (checked) selectedDays + day else selectedDays - day
+                                selectedDays =
+                                    if (checked) selectedDays + day else selectedDays - day
                             },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = SecondaryBlue,
                                 uncheckedColor = SecondaryBlue,
-                                checkmarkColor = Color.White
+                                checkmarkColor = White
                             )
                         )
                         Text(day, color = SecondaryBlue, fontFamily = Salsa)
@@ -325,12 +335,9 @@ fun SafeZoneSettingsContent(
                 .fillMaxWidth(0.85f)
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 8.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, PrimaryBlue),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonBlue,
-                contentColor = SecondaryBlue
-            )
+            shape = settingsShape,
+            border = settingsButtonBorder,
+            colors = settingsButtonColors
         ) {
             Text(
                 text = "Find Address",
@@ -396,19 +403,7 @@ fun SafeZoneSettingsContent(
 
                 isSaving = true
 
-                val zone = editingZone?.copy(
-                    childId = childId,
-                    name = name,
-                    radius = radiusText.toIntOrNull() ?: 500,
-                    monitoringEnabled = monitoring,
-                    childMonitoring = childMonitoring,
-                    lat = lat,
-                    lng = lng,
-                    scheduleAlwaysOn = alwaysOn,
-                    scheduleDays = selectedDays.toList(),
-                    scheduleStart = startTime,
-                    scheduleEnd = endTime
-                ) ?: SafeZone(
+                val zone = (editingZone ?: SafeZone()).copy(
                     childId = childId,
                     name = name,
                     radius = radiusText.toIntOrNull() ?: 500,
@@ -421,8 +416,6 @@ fun SafeZoneSettingsContent(
                     scheduleStart = startTime,
                     scheduleEnd = endTime
                 )
-
-                val repository = SafeZoneRepository()
 
                 val onSaved: (Boolean, String, SafeZone?) -> Unit =
                     { success, message, savedZone ->
@@ -467,12 +460,9 @@ fun SafeZoneSettingsContent(
                 .fillMaxWidth(0.85f)
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 8.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, PrimaryBlue),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ButtonBlue,
-                contentColor = SecondaryBlue
-            )
+            shape = settingsShape,
+            border = settingsButtonBorder,
+            colors = settingsButtonColors
         ) {
             Text(
                 text = "Save Zone",
@@ -497,7 +487,7 @@ private fun findSafeZoneAddress(
             address,
             1,
             object : Geocoder.GeocodeListener {
-                override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                override fun onGeocode(addresses: MutableList<Address>) {
                     val result = addresses.firstOrNull()
                     onResult(result?.latitude, result?.longitude)
                 }
@@ -512,7 +502,7 @@ private fun findSafeZoneAddress(
             val result = try {
                 @Suppress("DEPRECATION")
                 geocoder.getFromLocationName(address, 1)?.firstOrNull()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
 
@@ -536,7 +526,7 @@ fun SafeZoneMap(
 
     val cameraPositionState = rememberCameraPositionState()
 
-    LaunchedEffect(center, radiusFeet) {
+    LaunchedEffect(center) {
         cameraPositionState.move(
             CameraUpdateFactory.newLatLngZoom(
                 center,
@@ -552,7 +542,7 @@ fun SafeZoneMap(
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(
             1.dp,
-            Color(0xFF4681B2)
+            PrimaryBlue
         )
     ) {
         GoogleMap(
@@ -562,7 +552,7 @@ fun SafeZoneMap(
             Circle(
                 center = center,
                 radius = radiusFeet * 0.3048,
-                strokeColor = Color(0xFF4681B2),
+                strokeColor = PrimaryBlue,
                 strokeWidth = 3f,
                 fillColor = Color(0x334681B2)
             )

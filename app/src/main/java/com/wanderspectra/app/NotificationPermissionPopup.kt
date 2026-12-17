@@ -53,7 +53,8 @@ fun NotificationPermissionPopup(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val currentPermission = CaregiverNotificationManager.hasNotificationPermission(context)
+                val currentPermission =
+                    CaregiverNotificationManager.hasNotificationPermission(context)
                 hasPermission = currentPermission
                 if (currentPermission) {
                     showRequestPopup = false
@@ -74,7 +75,6 @@ fun NotificationPermissionPopup(
             hasPermission = true
             showRequestPopup = false
             showDeniedPopup = false
-            CaregiverNotificationManager.createNotificationChannel(context)
             CaregiverNotificationManager.sendCaregiverNotification(
                 context,
                 title = "Caregiver Notifications Active",
@@ -152,9 +152,7 @@ fun NotificationPermissionPopup(
 
     if (showDeniedPopup && !hasPermission) {
         AlertDialog(
-            onDismissRequest = {
-                activity.finish()
-            },
+            onDismissRequest = activity::finish,
             title = {
                 Text(
                     text = "Permission Denied",
@@ -172,9 +170,7 @@ fun NotificationPermissionPopup(
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        activity.finish()
-                    },
+                    onClick = activity::finish,
                     colors = ButtonDefaults.buttonColors(containerColor = EmergencyRed)
                 ) {
                     Text(

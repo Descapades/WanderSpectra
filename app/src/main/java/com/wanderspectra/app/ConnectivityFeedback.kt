@@ -6,20 +6,20 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,15 +50,13 @@ fun rememberPhoneInternetAvailable(): Boolean? {
                 if (active) {
                     internetAvailable = try {
                         val network = connectivityManager.activeNetwork
-                        val capabilities =
-                            connectivityManager.getNetworkCapabilities(network)
+                        val capabilities = connectivityManager.getNetworkCapabilities(network)
 
                         capabilities?.hasCapability(
                             NetworkCapabilities.NET_CAPABILITY_INTERNET
-                        ) == true &&
-                                capabilities.hasCapability(
-                                    NetworkCapabilities.NET_CAPABILITY_VALIDATED
-                                )
+                        ) == true && capabilities.hasCapability(
+                            NetworkCapabilities.NET_CAPABILITY_VALIDATED
+                        )
                     } catch (_: SecurityException) {
                         null
                     }
@@ -77,8 +75,7 @@ fun rememberPhoneInternetAvailable(): Boolean? {
             }
 
             override fun onCapabilitiesChanged(
-                network: Network,
-                networkCapabilities: NetworkCapabilities
+                network: Network, networkCapabilities: NetworkCapabilities
             ) {
                 updateConnectivity()
             }
@@ -112,6 +109,7 @@ fun PhoneConnectivityBanner(
     internetAvailable: Boolean?
 ) {
     if (internetAvailable == false) {
+        val bannerShape = RoundedCornerShape(8.dp)
         Text(
             text = "Internet unavailable. Location and alert updates may be delayed.",
             color = EmergencyRed,
@@ -123,13 +121,10 @@ fun PhoneConnectivityBanner(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .background(
-                    color = ButtonRed,
-                    shape = RoundedCornerShape(8.dp)
+                    color = ButtonRed, shape = bannerShape
                 )
                 .border(
-                    width = 1.dp,
-                    color = EmergencyRed,
-                    shape = RoundedCornerShape(8.dp)
+                    width = 1.dp, color = EmergencyRed, shape = bannerShape
                 )
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         )

@@ -59,16 +59,15 @@ fun CaregiverAccountContent(
 
         onBackHandlerChanged(
             if (isEditing) {
-                {
-                    if (!isSaving) {
-                        saveError = null
-                        isEditing = false
-                    }
+            {
+                if (!isSaving) {
+                    saveError = null
+                    isEditing = false
                 }
-            } else {
-                null
             }
-        )
+        } else {
+            null
+        })
     }
 
     LaunchedEffect(Unit) {
@@ -78,10 +77,7 @@ fun CaregiverAccountContent(
             errorMessage = "No signed-in caregiver found."
             isLoading = false
         } else {
-            FirebaseFirestore.getInstance()
-                .collection("caregivers")
-                .document(user.uid)
-                .get()
+            FirebaseFirestore.getInstance().collection("caregivers").document(user.uid).get()
                 .addOnSuccessListener { document ->
                     caregiver = if (document.exists()) {
                         document.data
@@ -89,8 +85,7 @@ fun CaregiverAccountContent(
                         null
                     }
                     isLoading = false
-                }
-                .addOnFailureListener { exception ->
+                }.addOnFailureListener { exception ->
                     errorMessage = exception.message
                     isLoading = false
                 }
@@ -114,14 +109,7 @@ fun CaregiverAccountContent(
             EditCaregiverProfile(
                 caregiver = caregiver!!,
                 isSaving = isSaving,
-                onBack = {
-                    if (!isSaving) {
-                        saveError = null
-                        isEditing = false
-                    }
-                },
-                onSave = { phone, location, relationship,
-                           currentPassword, newPassword ->
+                onSave = { phone, location, relationship, currentPassword, newPassword ->
 
                     val user = FirebaseAuth.getInstance().currentUser
 
@@ -136,26 +124,20 @@ fun CaregiverAccountContent(
                         saveError = null
 
                         val updates = mapOf(
-                            "phone" to phone,
-                            "location" to location,
-                            "relationship" to relationship
+                            "phone" to phone, "location" to location, "relationship" to relationship
                         )
 
                         fun saveProfile() {
-                            FirebaseFirestore.getInstance()
-                                .collection("caregivers")
-                                .document(user.uid)
-                                .update(updates)
-                                .addOnSuccessListener {
+                            FirebaseFirestore.getInstance().collection("caregivers")
+                                .document(user.uid).update(updates).addOnSuccessListener {
                                     caregiver = caregiver!!.toMutableMap().apply {
                                         putAll(updates)
                                     }
                                     isSaving = false
                                     isEditing = false
-                                }
-                                .addOnFailureListener { exception ->
-                                    saveError = exception.message
-                                        ?: "Unable to save caregiver profile."
+                                }.addOnFailureListener { exception ->
+                                    saveError =
+                                        exception.message ?: "Unable to save caregiver profile."
                                     isSaving = false
                                 }
                         }
@@ -170,23 +152,18 @@ fun CaregiverAccountContent(
                                 isSaving = false
                             } else {
                                 val credential = EmailAuthProvider.getCredential(
-                                    userEmail,
-                                    currentPassword
+                                    userEmail, currentPassword
                                 )
 
-                                user.reauthenticate(credential)
-                                    .addOnSuccessListener {
-                                        user.updatePassword(newPassword)
-                                            .addOnSuccessListener {
+                                user.reauthenticate(credential).addOnSuccessListener {
+                                        user.updatePassword(newPassword).addOnSuccessListener {
                                                 saveProfile()
-                                            }
-                                            .addOnFailureListener { exception ->
+                                            }.addOnFailureListener { exception ->
                                                 saveError = exception.message
                                                     ?: "Unable to update password."
                                                 isSaving = false
                                             }
-                                    }
-                                    .addOnFailureListener {
+                                    }.addOnFailureListener {
                                         saveError =
                                             "Unable to verify your current password. Please check it and try again."
                                         isSaving = false
@@ -194,8 +171,7 @@ fun CaregiverAccountContent(
                             }
                         }
                     }
-                }
-            )
+                })
         }
 
         return
@@ -207,13 +183,10 @@ fun CaregiverAccountContent(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
@@ -232,9 +205,7 @@ fun CaregiverAccountContent(
 
             caregiver == null -> {
                 Text(
-                    text = "No caregiver profile found.",
-                    color = PrimaryBlue,
-                    fontFamily = Salsa
+                    text = "No caregiver profile found.", color = PrimaryBlue, fontFamily = Salsa
                 )
             }
 
@@ -279,8 +250,7 @@ fun CaregiverAccountContent(
                 Spacer(modifier = Modifier.height(90.dp))
 
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center
                 ) {
                     Button(
                         onClick = {
@@ -310,17 +280,13 @@ fun CaregiverAccountContent(
 
 @Composable
 private fun CaregiverField(
-    label: String,
-    value: String
+    label: String, value: String
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
-            text = label,
-            color = EmergencyRed,
-            fontFamily = Salsa,
-            fontSize = 16.sp
+            text = label, color = EmergencyRed, fontFamily = Salsa, fontSize = 16.sp
         )
 
         Spacer(modifier = Modifier.width(5.dp))

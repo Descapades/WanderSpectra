@@ -13,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,12 +33,16 @@ import com.wanderspectra.app.ui.theme.TanSongbird
 fun IncidentHistoryScreen(
     childId: String,
     onViewReport: (IncidentRecord) -> Unit,
-    childName: String = "",
+    childName: String,
     modifier: Modifier = Modifier
 ) {
     val repository = remember { IncidentRepository() }
-    var refreshVersion by remember(childId) { mutableStateOf(0) }
-    var loadState by remember(childId) { mutableStateOf<IncidentHistoryLoadState>(IncidentHistoryLoadState.Loading) }
+    var refreshVersion by remember(childId) { mutableIntStateOf(0) }
+    var loadState by remember(childId) {
+        mutableStateOf<IncidentHistoryLoadState>(
+            IncidentHistoryLoadState.Loading
+        )
+    }
 
     DisposableEffect(childId, refreshVersion) {
         var acceptingResults = true
@@ -157,6 +162,7 @@ fun IncidentHistoryScreen(
         }
     }
 }
+
 private sealed class IncidentHistoryLoadState {
 
     object Loading : IncidentHistoryLoadState()

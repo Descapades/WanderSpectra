@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.BatteryManager
 import android.util.Log
 import com.google.android.gms.wearable.Wearable
+import com.wanderspectra.wear.presentation.WearSafetyStateRepository
 import org.json.JSONObject
 
 class WearBatteryReceiver : BroadcastReceiver() {
@@ -14,16 +15,15 @@ class WearBatteryReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "WearBattery"
         private const val LOW_BATTERY_THRESHOLD = 20
+        private const val LOW_BATTERY_PATH = "/wanderspectra/battery/low"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        Log.i(TAG, "WearBatteryReceiver triggered: ${intent.action}")
-        if (
-            intent.action != Intent.ACTION_BATTERY_LOW &&
-            intent.action != Intent.ACTION_BATTERY_OKAY &&
-            intent.action != "com.wanderspectra.wear.TEST_BATTERY_LOW"
-        ) {
-            return
+        when (intent.action) {
+            Intent.ACTION_BATTERY_LOW,
+            Intent.ACTION_BATTERY_OKAY -> Unit
+
+            else -> return
         }
 
         val batteryManager =
@@ -46,12 +46,7 @@ class WearBatteryReceiver : BroadcastReceiver() {
         )
 
         val childId = childPreferences.getString("childId", null)
-            ?: com.wanderspectra.wear.presentation.WearSafetyStateRepository
-                .activeSafeZone.value?.childId
-        Log.d(
-            TAG,
-            "Battery receiver child ID available: ${!childId.isNullOrBlank()}"
-        )
+            ?: WearSafetyStateRepository.activeSafeZone.value?.childId
 
         val connectionPreferences = context.getSharedPreferences(
             "wanderspectra_connection",
@@ -68,8 +63,6 @@ class WearBatteryReceiver : BroadcastReceiver() {
             return
         }
 
-        Log.i(TAG, "Battery alert connection information available")
-
         if (batteryLevel <= LOW_BATTERY_THRESHOLD) {
             Log.i(TAG, "Low battery detected: $batteryLevel%")
 
@@ -82,7 +75,7 @@ class WearBatteryReceiver : BroadcastReceiver() {
             Wearable.getMessageClient(context)
                 .sendMessage(
                     caregiverNodeId,
-                    "/wanderspectra/battery/low",
+                    LOW_BATTERY_PATH,
                     payload.toString().toByteArray(Charsets.UTF_8)
                 )
                 .addOnSuccessListener {

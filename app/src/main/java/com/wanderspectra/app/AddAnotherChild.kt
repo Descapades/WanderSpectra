@@ -72,14 +72,13 @@ fun AddAnotherChild(
     var safetyConcerns by remember { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    val photoPickerLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia()
-        ) { uri ->
-            if (uri != null) {
-                selectedPhotoUri = uri
-            }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedPhotoUri = uri
         }
+    }
 
     Box(
         modifier = Modifier
@@ -92,25 +91,16 @@ fun AddAnotherChild(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = 32.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically
+                    start = 24.dp, end = 24.dp, top = 32.dp
+                ), verticalAlignment = Alignment.CenterVertically
         ) {
 
             Text(
-                text = "Wander",
-                color = EmergencyRed,
-                fontFamily = TanSongbird,
-                fontSize = 22.sp
+                text = "Wander", color = EmergencyRed, fontFamily = TanSongbird, fontSize = 22.sp
             )
 
             Text(
-                text = "Spectra",
-                color = PrimaryBlue,
-                fontFamily = TanSongbird,
-                fontSize = 22.sp
+                text = "Spectra", color = PrimaryBlue, fontFamily = TanSongbird, fontSize = 22.sp
             )
 
             Image(
@@ -127,20 +117,14 @@ fun AddAnotherChild(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(
-                    start = 28.dp,
-                    end = 28.dp,
-                    top = 95.dp,
-                    bottom = 24.dp
+                    start = 28.dp, end = 28.dp, top = 95.dp, bottom = 24.dp
                 )
                 .fillMaxWidth()
                 .border(
-                    width = 1.dp,
-                    color = PrimaryBlue,
-                    shape = RoundedCornerShape(14.dp)
+                    width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(14.dp)
                 )
                 .background(
-                    color = ButtonYellow,
-                    shape = RoundedCornerShape(14.dp)
+                    color = ButtonYellow, shape = RoundedCornerShape(14.dp)
                 )
                 .padding(14.dp)
         ) {
@@ -150,13 +134,10 @@ fun AddAnotherChild(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
-                        width = 1.dp,
-                        color = PrimaryBlue,
-                        shape = RoundedCornerShape(12.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
                     )
                     .background(
-                        color = BackgroundCream,
-                        shape = RoundedCornerShape(12.dp)
+                        color = BackgroundCream, shape = RoundedCornerShape(12.dp)
                     )
                     .padding(14.dp)
                     .verticalScroll(rememberScrollState())
@@ -184,15 +165,13 @@ fun AddAnotherChild(
                     label = "Enter Child Name",
                     placeholder = "Name",
                     value = childName,
-                    onValueChange = { childName = it }
-                )
+                    onValueChange = { childName = it })
 
                 OnboardingField(
                     label = "Preferred Name",
                     placeholder = "Name",
                     value = preferredName,
-                    onValueChange = { preferredName = it }
-                )
+                    onValueChange = { preferredName = it })
 
                 OnboardingField(
                     label = "Enter Child Birthdate",
@@ -216,13 +195,10 @@ fun AddAnotherChild(
                         .width(295.dp)
                         .height(340.dp)
                         .border(
-                            width = 1.dp,
-                            color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                         )
                         .background(
-                            color = CardCream,
-                            shape = RoundedCornerShape(10.dp)
+                            color = CardCream, shape = RoundedCornerShape(10.dp)
                         )
                         .clickable {
                             photoPickerLauncher.launch(
@@ -230,8 +206,7 @@ fun AddAnotherChild(
                                     ActivityResultContracts.PickVisualMedia.ImageOnly
                                 )
                             )
-                        },
-                    contentAlignment = Alignment.Center
+                        }, contentAlignment = Alignment.Center
                 ) {
                     if (selectedPhotoUri != null) {
                         AsyncImage(
@@ -274,15 +249,13 @@ fun AddAnotherChild(
                     label = "Hair Color",
                     placeholder = "Hair Color",
                     value = hairColor,
-                    onValueChange = { hairColor = it }
-                )
+                    onValueChange = { hairColor = it })
 
                 OnboardingField(
                     label = "Eye Color",
                     placeholder = "Eye Color",
                     value = eyeColor,
-                    onValueChange = { eyeColor = it }
-                )
+                    onValueChange = { eyeColor = it })
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -299,22 +272,19 @@ fun AddAnotherChild(
                     label = "Allergies",
                     placeholder = "Allergies",
                     value = allergies,
-                    onValueChange = { allergies = it }
-                )
+                    onValueChange = { allergies = it })
 
                 OnboardingField(
                     label = "Medical Considerations",
                     placeholder = "Medical Considerations",
                     value = medicalConsiderations,
-                    onValueChange = { medicalConsiderations = it }
-                )
+                    onValueChange = { medicalConsiderations = it })
 
                 OnboardingField(
                     label = "Critical Information",
                     placeholder = "Critical Information",
                     value = criticalInformation,
-                    onValueChange = { criticalInformation = it }
-                )
+                    onValueChange = { criticalInformation = it })
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -331,8 +301,7 @@ fun AddAnotherChild(
                     label = "Communication Style",
                     placeholder = "nonverbal, minimally verbal, verbal",
                     value = communicationStyle,
-                    onValueChange = { communicationStyle = it }
-                )
+                    onValueChange = { communicationStyle = it })
 
                 OnboardingField(
                     label = "Helpful Information",
@@ -340,8 +309,7 @@ fun AddAnotherChild(
                     value = helpfulCommunicationInformation,
                     onValueChange = {
                         helpfulCommunicationInformation = it
-                    }
-                )
+                    })
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -358,29 +326,25 @@ fun AddAnotherChild(
                     label = "Sensory Sensitivities",
                     placeholder = "Sensory Sensitivities",
                     value = sensorySensitivities,
-                    onValueChange = { sensorySensitivities = it }
-                )
+                    onValueChange = { sensorySensitivities = it })
 
                 OnboardingField(
                     label = "Elopement Triggers",
                     placeholder = "Elopement Triggers",
                     value = elopementTriggers,
-                    onValueChange = { elopementTriggers = it }
-                )
+                    onValueChange = { elopementTriggers = it })
 
                 OnboardingField(
                     label = "Calming Strategies",
                     placeholder = "Calming Strategies",
                     value = calmingStrategies,
-                    onValueChange = { calmingStrategies = it }
-                )
+                    onValueChange = { calmingStrategies = it })
 
                 OnboardingField(
                     label = "Safety Concerns",
                     placeholder = "Safety Concerns",
                     value = safetyConcerns,
-                    onValueChange = { safetyConcerns = it }
-                )
+                    onValueChange = { safetyConcerns = it })
 
                 validationMessage?.let { message ->
                     Spacer(modifier = Modifier.height(8.dp))
@@ -402,17 +366,17 @@ fun AddAnotherChild(
 
                         when {
                             childName.isBlank() -> {
-                                validationMessage =
-                                    "Please enter the child's name."
+                                validationMessage = "Please enter the child's name."
                             }
+
                             birthdate.isBlank() -> {
-                                validationMessage =
-                                    "Please enter the child's birthdate."
+                                validationMessage = "Please enter the child's birthdate."
                             }
+
                             communicationStyle.isBlank() -> {
-                                validationMessage =
-                                    "Please enter the child's communication style."
+                                validationMessage = "Please enter the child's communication style."
                             }
+
                             else -> {
                                 validationMessage = null
 
@@ -444,15 +408,12 @@ fun AddAnotherChild(
                         .fillMaxWidth()
                         .height(48.dp)
                         .border(
-                            width = 1.dp,
-                            color = PrimaryBlue,
-                            shape = RoundedCornerShape(10.dp)
+                            width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                         ),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ButtonBlue,
-                        contentColor = SecondaryBlue
+                        containerColor = ButtonBlue, contentColor = SecondaryBlue
                     )
                 ) {
                     Text(

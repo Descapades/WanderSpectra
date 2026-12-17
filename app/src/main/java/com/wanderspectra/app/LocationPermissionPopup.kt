@@ -143,9 +143,7 @@ fun LocationPermissionPopup(
 
     if (showDeniedPopup && !hasPermission) {
         AlertDialog(
-            onDismissRequest = {
-                activity.finish()
-            },
+            onDismissRequest = activity::finish,
             title = {
                 Text(
                     text = "Permission Denied",
@@ -163,9 +161,7 @@ fun LocationPermissionPopup(
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        activity.finish()
-                    },
+                    onClick = activity::finish,
                     colors = ButtonDefaults.buttonColors(containerColor = EmergencyRed)
                 ) {
                     Text(

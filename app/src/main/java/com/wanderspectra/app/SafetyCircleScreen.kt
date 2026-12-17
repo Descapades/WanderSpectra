@@ -21,7 +21,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +31,7 @@ import com.wanderspectra.app.ui.theme.ButtonBlue
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
+import com.wanderspectra.app.ui.theme.SafeMint
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.TanSongbird
@@ -40,19 +40,17 @@ data class SafetyCircleMemberUiModel(
     val memberId: String,
     val name: String,
     val relationship: String,
-    val phone: String,
-    val isActive: Boolean = true,
-    val elopementAlertsEnabled: Boolean = true,
-    val locationAccess: String = "DURING_ELOPEMENT"
+    val isActive: Boolean,
+    val elopementAlertsEnabled: Boolean,
+    val locationAccess: String
 )
 
 @Composable
 fun SafetyCircleContent(
-    members: List<SafetyCircleMemberUiModel> = emptyList(),
-    onAddMember: () -> Unit = {},
-    onViewMember: (SafetyCircleMemberUiModel) -> Unit = {},
-    onBack: () -> Unit = {},
-    actionsEnabled: Boolean = true
+    members: List<SafetyCircleMemberUiModel>,
+    onAddMember: () -> Unit,
+    onViewMember: (SafetyCircleMemberUiModel) -> Unit,
+    actionsEnabled: Boolean
 ) {
     Column(
         modifier = Modifier
@@ -100,7 +98,7 @@ fun SafetyCircleContent(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Use Add Member to begin building the child's trusted response group.",
+                        text = "Use Add Member to build your trusted response group and assign members to your children.",
                         fontFamily = Salsa,
                         fontSize = 16.sp,
                         color = PrimaryBlue
@@ -190,7 +188,7 @@ private fun SafetyCircleMemberCard(
 
             Text(
                 text = if (member.isActive) "● Active" else "● Inactive",
-                color = if (member.isActive) Color(0xFF83D9B4) else EmergencyRed,
+                color = if (member.isActive) SafeMint else EmergencyRed,
                 fontFamily = Salsa,
                 fontSize = 22.sp,
                 modifier = Modifier.padding(start = 20.dp)
@@ -211,30 +209,25 @@ private fun SafetyCircleMemberCard(
                     fontSize = 20.sp
                 )
             }
-
-            Row {
-
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = EmergencyRed)) {
-                            append("Location Access: ")
-                        }
-                        withStyle(SpanStyle(color = PrimaryBlue)) {
-                            append(
-                                if (member.locationAccess == "ALWAYS") {
-                                    "Always"
-                                } else {
-                                    "During Elopement"
-                                }
-                            )
-                        }
-                    },
-                    fontFamily = Salsa,
-                    fontSize = 20.sp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-            }
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = EmergencyRed)) {
+                        append("Location Access: ")
+                    }
+                    withStyle(SpanStyle(color = PrimaryBlue)) {
+                        append(
+                            if (member.locationAccess == "ALWAYS") {
+                                "Always"
+                            } else {
+                                "During Elopement"
+                            }
+                        )
+                    }
+                },
+                fontFamily = Salsa,
+                fontSize = 20.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 

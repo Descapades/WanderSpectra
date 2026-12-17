@@ -18,51 +18,44 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.pm.PackageInfoCompat
 import com.wanderspectra.app.ui.theme.CardCream
-import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
-import com.wanderspectra.app.ui.theme.TanSongbird
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import com.wanderspectra.app.ui.theme.PrimaryBlue
-import androidx.compose.ui.Alignment
 
 @Composable
 fun HelpAboutContent(
-    onTopicVisibilityChanged: (Boolean) -> Unit = {},
-    onBackHandlerChanged: ((() -> Unit)?) -> Unit = {}
+    onTopicVisibilityChanged: (Boolean) -> Unit,
+    onBackHandlerChanged: ((() -> Unit)?) -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var aboutExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
-    val indexScroll = rememberScrollState()
     val selectedTopic = helpTopics.firstOrNull { it.id == selectedTopicId }
     SideEffect {
         onTopicVisibilityChanged(selectedTopic != null)
@@ -98,7 +91,11 @@ fun HelpAboutContent(
         runCatching {
             @Suppress("DEPRECATION")
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            "Version ${info.versionName ?: "Unknown"} (build ${PackageInfoCompat.getLongVersionCode(info)})"
+            "Version ${info.versionName ?: "Unknown"} (build ${
+                PackageInfoCompat.getLongVersionCode(
+                    info
+                )
+            })"
         }.getOrDefault("Version information unavailable")
     }
 
@@ -146,52 +143,58 @@ fun HelpAboutContent(
             }
         }
         if (searchQuery.isNotBlank()) {
-            HelpAboutText(if (matchingTopics.isEmpty())
-                "No matching topics. Try another word or clear the search."
-            else "${matchingTopics.size} matching ${if (matchingTopics.size == 1) "topic" else "topics"}")
+            HelpAboutText(
+                if (matchingTopics.isEmpty())
+                    "No matching topics. Try another word or clear the search."
+                else "${matchingTopics.size} matching ${if (matchingTopics.size == 1) "topic" else "topics"}"
+            )
         }
         if (howToMatches.isNotEmpty()) {
-        HelpAboutCard {
-            HelpAboutHeading("How to use WanderSpectra")
-            HelpAboutText("Choose a topic for step-by-step help. These pages explain the app without changing your saved information.")
-            howToMatches.forEach { topic ->
-                TextButton(
-                    onClick = { selectedTopicId = topic.id },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        topic.title,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start,
-                        color = PrimaryBlue,
-                        fontFamily = Salsa,
-                        fontSize = 16.sp
-                    )
+            HelpAboutCard {
+                HelpAboutHeading("How to use WanderSpectra")
+                HelpAboutText("Choose a topic for step-by-step help. These pages explain the app without changing your saved information.")
+                howToMatches.forEach { topic ->
+                    TextButton(
+                        onClick = { selectedTopicId = topic.id },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            topic.title,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start,
+                            color = PrimaryBlue,
+                            fontFamily = Salsa,
+                            fontSize = 16.sp
+                        )
+                    }
                 }
             }
         }
-    }
         Spacer(modifier = Modifier.height(16.dp))
 
         if (troubleshootingMatches.isNotEmpty()) {
-        HelpAboutCard {
-            HelpAboutHeading("Troubleshooting")
-            troubleshootingMatches.forEach { topic ->
-                TextButton(
-                    onClick = { selectedTopicId = topic.id },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        topic.title,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start,
-                        color = PrimaryBlue,
-                        fontFamily = Salsa,
-                        fontSize = 16.sp
-                    )
+            HelpAboutCard {
+                HelpAboutHeading("Troubleshooting")
+                troubleshootingMatches.forEach { topic ->
+                    TextButton(
+                        onClick = { selectedTopicId = topic.id },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            topic.title,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start,
+                            color = PrimaryBlue,
+                            fontFamily = Salsa,
+                            fontSize = 16.sp
+                        )
+                    }
                 }
             }
-        }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -298,7 +301,10 @@ private fun HelpTopicPage(topic: HelpTopic, onOpenTopic: (String) -> Unit) {
     val context = LocalContext.current
     var settingsError by remember { mutableStateOf<String?>(null) }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         HelpAboutHeading(topic.title)
@@ -323,17 +329,27 @@ private fun HelpTopicPage(topic: HelpTopic, onOpenTopic: (String) -> Unit) {
                     settingsError = null
                     runCatching {
                         context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}"))
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}")
+                            )
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }.onFailure {
-                        settingsError = "Unable to open Android app settings. Open Settings on your phone, then Apps and WanderSpectra."
+                        settingsError =
+                            "Unable to open Android app settings. Open Settings on your phone, then Apps and WanderSpectra."
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
             ) {
-                Text("Open Android app settings", color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                Text(
+                    "Open Android app settings",
+                    color = SecondaryBlue,
+                    fontFamily = Salsa,
+                    fontSize = 16.sp
+                )
             }
             settingsError?.let { HelpAboutText(it) }
         }
@@ -344,9 +360,18 @@ private fun HelpTopicPage(topic: HelpTopic, onOpenTopic: (String) -> Unit) {
                     helpTopics.firstOrNull { it.id == id }?.let { related ->
                         TextButton(
                             onClick = { onOpenTopic(related.id) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                         ) {
-                            Text(related.title, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start, color = SecondaryBlue, fontFamily = Salsa, fontSize = 16.sp)
+                            Text(
+                                related.title,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Start,
+                                color = SecondaryBlue,
+                                fontFamily = Salsa,
+                                fontSize = 16.sp
+                            )
                         }
                     }
                 }

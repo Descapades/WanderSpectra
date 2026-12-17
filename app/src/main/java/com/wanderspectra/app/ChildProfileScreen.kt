@@ -58,11 +58,10 @@ fun ChildProfileContent(
 
         onBackHandlerChanged(
             if (isEditing) {
-                { isEditing = false }
-            } else {
-                null
-            }
-        )
+            { isEditing = false }
+        } else {
+            null
+        })
     }
 
     LaunchedEffect(selectedChild?.childId) {
@@ -73,8 +72,7 @@ fun ChildProfileContent(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
     ) {
         when {
             isLoading -> {
@@ -107,9 +105,6 @@ fun ChildProfileContent(
                 if (isEditing) {
                     EditChildProfile(
                         child = child,
-                        onCancel = {
-                            isEditing = false
-                        },
                         onSave = { updatedChild ->
                             repository.updateChildProfile(
                                 childProfile = updatedChild,
@@ -126,11 +121,9 @@ fun ChildProfileContent(
                     )
                 } else {
                     ViewChildProfile(
-                        child = child,
-                        onEdit = {
+                        child = child, onEdit = {
                             isEditing = true
-                        }
-                    )
+                        })
                 }
             }
         }
@@ -139,8 +132,7 @@ fun ChildProfileContent(
 
 @Composable
 fun ViewChildProfile(
-    child: ChildProfile,
-    onEdit: (() -> Unit)? = null
+    child: ChildProfile, onEdit: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -148,13 +140,10 @@ fun ViewChildProfile(
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
             .background(
-                color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp,
-                color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
@@ -170,10 +159,7 @@ fun ViewChildProfile(
         Text(
             text = child.preferredName.ifBlank {
                 child.fullName
-            },
-            color = PrimaryBlue,
-            fontFamily = TanSongbird,
-            fontSize = 16.sp
+            }, color = PrimaryBlue, fontFamily = TanSongbird, fontSize = 16.sp
         )
         if (child.photoUrl.isNotBlank()) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -193,38 +179,31 @@ fun ViewChildProfile(
         SectionTitle("Basic Information:")
 
         ProfileField(
-            label = "Full Name:",
-            value = child.fullName
+            label = "Full Name:", value = child.fullName
         )
 
         ProfileField(
-            label = "Preferred Name:",
-            value = child.preferredName
+            label = "Preferred Name:", value = child.preferredName
         )
 
         ProfileField(
-            label = "Birthdate:",
-            value = child.birthdate
+            label = "Birthdate:", value = child.birthdate
         )
 
         ProfileField(
-            label = "Height:",
-            value = child.height
+            label = "Height:", value = child.height
         )
 
         ProfileField(
-            label = "Weight:",
-            value = child.weight
+            label = "Weight:", value = child.weight
         )
 
         ProfileField(
-            label = "Hair Color:",
-            value = child.hairColor
+            label = "Hair Color:", value = child.hairColor
         )
 
         ProfileField(
-            label = "Eye Color:",
-            value = child.eyeColor
+            label = "Eye Color:", value = child.eyeColor
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -232,13 +211,11 @@ fun ViewChildProfile(
         SectionTitle("Communication:")
 
         ProfileField(
-            label = "Communication Style:",
-            value = child.communicationStyle
+            label = "Communication Style:", value = child.communicationStyle
         )
 
         ProfileField(
-            label = "Helpful Communication Information:",
-            value = child.helpfulCommunicationInfo
+            label = "Helpful Communication Information:", value = child.helpfulCommunicationInfo
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -246,23 +223,19 @@ fun ViewChildProfile(
         SectionTitle("Safety & Sensory Information:")
 
         ProfileField(
-            label = "Sensory Sensitivities:",
-            value = child.sensorySensitivities
+            label = "Sensory Sensitivities:", value = child.sensorySensitivities
         )
 
         ProfileField(
-            label = "Common Elopement Triggers:",
-            value = child.elopementTriggers
+            label = "Common Elopement Triggers:", value = child.elopementTriggers
         )
 
         ProfileField(
-            label = "Calming Strategies:",
-            value = child.calmingStrategies
+            label = "Calming Strategies:", value = child.calmingStrategies
         )
 
         ProfileField(
-            label = "Safety Concerns:",
-            value = child.safetyConcerns
+            label = "Safety Concerns:", value = child.safetyConcerns
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -270,18 +243,15 @@ fun ViewChildProfile(
         SectionTitle("Emergency Information:")
 
         ProfileField(
-            label = "Allergies:",
-            value = child.allergies
+            label = "Allergies:", value = child.allergies
         )
 
         ProfileField(
-            label = "Medical Considerations:",
-            value = child.medicalConsiderations
+            label = "Medical Considerations:", value = child.medicalConsiderations
         )
 
         ProfileField(
-            label = "Critical Information:",
-            value = child.criticalInformation
+            label = "Critical Information:", value = child.criticalInformation
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -294,16 +264,12 @@ fun ViewChildProfile(
                     .height(48.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ButtonBlue,
-                    contentColor = SecondaryBlue
+                    containerColor = ButtonBlue, contentColor = SecondaryBlue
                 ),
                 border = BorderStroke(1.dp, PrimaryBlue)
             ) {
                 Text(
-                    text = "Edit Child Profile",
-                    fontFamily = Salsa,
-                    fontSize = 16.sp,
-                    color = SecondaryBlue
+                    text = "Edit Child Profile", fontFamily = Salsa, fontSize = 16.sp
                 )
             }
         }
@@ -317,17 +283,13 @@ private fun SectionTitle(
     text: String
 ) {
     Text(
-        text = text,
-        color = EmergencyRed,
-        fontFamily = Salsa,
-        fontSize = 20.sp
+        text = text, color = EmergencyRed, fontFamily = Salsa, fontSize = 20.sp
     )
 }
 
 @Composable
 private fun ProfileField(
-    label: String,
-    value: String
+    label: String, value: String
 ) {
     if (value.isNotBlank()) {
 
@@ -336,10 +298,7 @@ private fun ProfileField(
         )
 
         Text(
-            text = label,
-            color = EmergencyRed,
-            fontFamily = Salsa,
-            fontSize = 16.sp
+            text = label, color = EmergencyRed, fontFamily = Salsa, fontSize = 16.sp
         )
 
         Text(

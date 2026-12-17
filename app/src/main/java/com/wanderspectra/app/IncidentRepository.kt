@@ -1,14 +1,15 @@
 ﻿package com.wanderspectra.app
 
 import android.location.Location
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.Date
 
 class IncidentRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     private val auth = FirebaseAuth.getInstance()
-    private val firestore = FirebaseFirestore.getInstance()
 
     fun startIncident(incident: Incident, onDone: (Boolean, String, String?) -> Unit) {
         val data = hashMapOf(
@@ -79,7 +80,7 @@ class IncidentRepository(
         reentryTimestamp: Long,
         reentryLatitude: Double,
         reentryLongitude: Double,
-        routePoints: List<Map<String, Any>> = emptyList(),
+        routePoints: List<Map<String, Any>>,
         onDone: (Boolean, String) -> Unit
     ) {
         if (
@@ -333,8 +334,7 @@ class IncidentRepository(
             return
         }
 
-        firestore
-            .collection("incidents")
+        db.collection("incidents")
             .whereEqualTo("caregiverId", user.uid)
             .whereEqualTo("childId", childId)
             .get()
@@ -342,12 +342,10 @@ class IncidentRepository(
 
                 val incidents = querySnapshot.documents.map { document ->
 
-                    fun readTimestamp(field: String): com.google.firebase.Timestamp? {
+                    fun readTimestamp(field: String): Timestamp? {
                         return when (val value = document.get(field)) {
-                            is com.google.firebase.Timestamp -> value
-                            is Number -> com.google.firebase.Timestamp(
-                                java.util.Date(value.toLong())
-                            )
+                            is Timestamp -> value
+                            is Number -> Timestamp(Date(value.toLong()))
                             else -> null
                         }
                     }
@@ -418,12 +416,12 @@ class IncidentRepository(
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
-        firestore.collection("incidents")
+        db.collection("incidents")
             .document(incidentId)
             .update(
                 mapOf(
-                "notes" to notes,
-                "possibleTrigger" to possibleTrigger
+                    "notes" to notes,
+                    "possibleTrigger" to possibleTrigger
                 )
             )
             .addOnSuccessListener {

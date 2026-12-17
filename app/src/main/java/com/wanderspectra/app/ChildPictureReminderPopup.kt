@@ -29,20 +29,16 @@ object ChildPictureReminderPreferences {
     const val ONE_MONTH_MS = 30L * 24 * 60 * 60 * 1000L
 
     fun shouldShowReminder(
-        context: Context,
-        userId: String,
-        currentTime: Long = System.currentTimeMillis()
+        context: Context, userId: String, currentTime: Long = System.currentTimeMillis()
     ): Boolean {
         if (userId.isBlank()) return false
 
         val prefs = context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
+            PREFS_NAME, Context.MODE_PRIVATE
         )
 
         val lastShownTimestamp = prefs.getLong(
-            KEY_LAST_SHOWN_PREFIX + userId,
-            0L
+            KEY_LAST_SHOWN_PREFIX + userId, 0L
         )
 
         if (lastShownTimestamp == 0L) {
@@ -53,7 +49,9 @@ object ChildPictureReminderPreferences {
         return (currentTime - lastShownTimestamp) >= ONE_MONTH_MS
     }
 
-    fun recordReminderShown(context: Context, userId: String, currentTime: Long = System.currentTimeMillis()) {
+    fun recordReminderShown(
+        context: Context, userId: String, currentTime: Long = System.currentTimeMillis()
+    ) {
         if (userId.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit {

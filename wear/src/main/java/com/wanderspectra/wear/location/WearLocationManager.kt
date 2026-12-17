@@ -12,7 +12,6 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 
-
 data class WearLocationData(
     val latitude: Double,
     val longitude: Double,

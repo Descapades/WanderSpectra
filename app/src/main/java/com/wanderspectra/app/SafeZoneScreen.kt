@@ -33,32 +33,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.wanderspectra.app.WearConnectionManager.publishSafeZoneDeletion
+import com.wanderspectra.app.ui.theme.ButtonBlue
+import com.wanderspectra.app.ui.theme.ButtonRed
 import com.wanderspectra.app.ui.theme.CardCream
+import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.SecondaryBlue
 import com.wanderspectra.app.ui.theme.SecondaryRed
 import com.wanderspectra.app.ui.theme.TanSongbird
+import com.wanderspectra.app.ui.theme.White
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import java.util.Locale
 
-private val ZoneBlue = Color(0xFF4681B2)
-private val ZoneRed = Color(0xFFC34A5B)
-private val ZonePinkButton = Color(0xFFE2A0A2)
-private val ZoneBlueButton = Color(0xFFA9C8D9)
 
 @Composable
 fun SafeZoneScreen(
-    onAddClick: () -> Unit = {},
-    onEditClick: (String) -> Unit = {}
+    onAddClick: () -> Unit,
+    onEditClick: (String) -> Unit
 ) {
     var safeZones by remember { mutableStateOf<List<SafeZone>>(emptyList()) }
     var childProfiles by remember { mutableStateOf<List<ChildProfile>>(emptyList()) }
@@ -67,12 +66,20 @@ fun SafeZoneScreen(
     var updatingMonitoring by remember { mutableStateOf(false) }
     var monitoringStatuses by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val context = LocalContext.current
+    val safeZoneRepository = remember { SafeZoneRepository() }
+    val monitoringRepository = remember { ChildSafeZoneMonitoringRepository() }
     var safeZoneAddresses by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var zoneToDelete by remember { mutableStateOf<SafeZone?>(null) }
     var deletingSafeZone by remember { mutableStateOf(false) }
+    val buttonShape = RoundedCornerShape(8.dp)
+    val blueButtonColors = ButtonDefaults.buttonColors(
+        containerColor = ButtonBlue,
+        contentColor = SecondaryBlue
+    )
+    val blueButtonBorder = BorderStroke(1.dp, PrimaryBlue)
 
     LaunchedEffect(Unit) {
-        SafeZoneRepository().getAll { zones ->
+        safeZoneRepository.getAll { zones ->
             safeZones = zones
             loading = false
         }
@@ -93,7 +100,7 @@ fun SafeZoneScreen(
         childMonitoring = emptyMap()
 
         childProfiles.forEach { child ->
-            ChildSafeZoneMonitoringRepository().get(child.childId) { settings ->
+            monitoringRepository.get(child.childId) { settings ->
                 if (settings != null) {
                     childMonitoring = childMonitoring + (
                             child.childId to settings
@@ -117,12 +124,12 @@ fun SafeZoneScreen(
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.padding(32.dp),
-                    color = ZoneBlue
+                    color = PrimaryBlue
                 )
             } else if (safeZones.isEmpty()) {
                 Text(
                     text = "Safe Zones",
-                    color = ZoneRed,
+                    color = EmergencyRed,
                     fontFamily = TanSongbird,
                     fontSize = 22.sp
                 )
@@ -131,7 +138,7 @@ fun SafeZoneScreen(
 
                 Text(
                     text = "No Safe Zone Created",
-                    color = ZoneBlue,
+                    color = PrimaryBlue,
                     fontFamily = Salsa,
                     fontSize = 20.sp
                 )
@@ -140,7 +147,7 @@ fun SafeZoneScreen(
 
                 Text(
                     text = "Add a Safe Zone to begin monitoring.",
-                    color = ZoneBlue
+                    color = PrimaryBlue
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -148,25 +155,15 @@ fun SafeZoneScreen(
                 Button(
                     onClick = onAddClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ZoneBlue
+                        containerColor = PrimaryBlue
                     )
                 ) {
                     Text("Add Safe Zone")
                 }
-            } else {
-                Text(
-                    text = "Safe Zones",
-                    color = ZoneRed,
-                    fontFamily = TanSongbird,
-                    fontSize = 22.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    textAlign = TextAlign.Center
-                )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+            } else {
                 safeZones.forEach { zone ->
                     LaunchedEffect(zone.id, zone.lat, zone.lng) {
                         safeZoneAddresses = safeZoneAddresses + (
@@ -186,7 +183,7 @@ fun SafeZoneScreen(
                             safeZoneAddresses = safeZoneAddresses + (
                                     zone.id to (address ?: "Address unavailable")
                                     )
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             safeZoneAddresses = safeZoneAddresses + (
                                     zone.id to "Address unavailable"
                                     )
@@ -198,7 +195,7 @@ fun SafeZoneScreen(
                             .padding(horizontal = 12.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = CardCream,
-                        border = BorderStroke(1.dp, ZoneBlue)
+                        border = BorderStroke(1.dp, PrimaryBlue)
                     ) {
                         Column(
                             modifier = Modifier
@@ -213,7 +210,7 @@ fun SafeZoneScreen(
                             ) {
                                 Text(
                                     text = zone.name,
-                                    color = ZoneBlue,
+                                    color = PrimaryBlue,
                                     fontFamily = TanSongbird,
                                     fontSize = 16.sp,
                                     modifier = Modifier.offset(x = (-16).dp)
@@ -227,123 +224,124 @@ fun SafeZoneScreen(
                                             zone.childMonitoring[child.childId] == true
                                         }
                                         .forEach { child ->
-                                        val settings = childMonitoring[child.childId]
+                                            val settings = childMonitoring[child.childId]
 
-                                        val isEnabled =
-                                            settings?.monitoringEnabled == true &&
-                                                    settings.activeSafeZoneId == zone.id
+                                            val isEnabled =
+                                                settings?.monitoringEnabled == true &&
+                                                        settings.activeSafeZoneId == zone.id
 
-                                        val childName = child.preferredName.ifBlank {
-                                            child.fullName
-                                        }
-
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = childName,
-                                                color = ZoneBlue,
-                                                fontFamily = Salsa,
-                                                fontSize = 16.sp
-                                            )
+                                            val childName = child.preferredName.ifBlank {
+                                                child.fullName
+                                            }
 
                                             Row(
-                                                verticalAlignment = Alignment.CenterVertically
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Switch(
-                                                    checked = isEnabled,
-                                                    enabled = !updatingMonitoring &&
-                                                            (isEnabled || zone.scheduleAlwaysOn || zone.scheduleDays.isNotEmpty()),
-                                                    onCheckedChange = { enabled ->
-                                                        updatingMonitoring = true
+                                                Text(
+                                                    text = childName,
+                                                    color = PrimaryBlue,
+                                                    fontFamily = Salsa,
+                                                    fontSize = 16.sp
+                                                )
 
-                                                        monitoringStatuses =
-                                                            monitoringStatuses + (
-                                                                    zone.id to "Updating $childName..."
-                                                                    )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Switch(
+                                                        checked = isEnabled,
+                                                        enabled = !updatingMonitoring &&
+                                                                (isEnabled || zone.scheduleAlwaysOn || zone.scheduleDays.isNotEmpty()),
+                                                        onCheckedChange = { enabled ->
+                                                            updatingMonitoring = true
 
-                                                        ChildSafeZoneMonitoringRepository()
-                                                            .setMonitoring(
-                                                                childId = child.childId,
-                                                                safeZoneId = zone.id,
-                                                                enabled = enabled
-                                                            ) { success, message ->
+                                                            monitoringStatuses =
+                                                                monitoringStatuses + (
+                                                                        zone.id to "Updating $childName..."
+                                                                        )
 
-                                                                if (success) {
-                                                                    childMonitoring =
-                                                                        childMonitoring + (
-                                                                                child.childId to
-                                                                                        ChildSafeZoneMonitoring(
-                                                                                            childId = child.childId,
-                                                                                            caregiverId =
-                                                                                                FirebaseAuth.getInstance()
-                                                                                                    .currentUser?.uid.orEmpty(),
-                                                                                            activeSafeZoneId =
-                                                                                                if (enabled) zone.id else "",
-                                                                                            monitoringEnabled = enabled
+                                                            monitoringRepository
+                                                                .setMonitoring(
+                                                                    childId = child.childId,
+                                                                    safeZoneId = zone.id,
+                                                                    enabled = enabled
+                                                                ) { success, message ->
+
+                                                                    if (success) {
+                                                                        childMonitoring =
+                                                                            childMonitoring + (
+                                                                                    child.childId to
+                                                                                            ChildSafeZoneMonitoring(
+                                                                                                childId = child.childId,
+                                                                                                caregiverId =
+                                                                                                    FirebaseAuth.getInstance()
+                                                                                                        .currentUser?.uid.orEmpty(),
+                                                                                                activeSafeZoneId =
+                                                                                                    if (enabled) zone.id else "",
+                                                                                                monitoringEnabled = enabled
+                                                                                            )
+                                                                                    )
+
+                                                                        WearConnectionManager.syncChildSafeZone(
+                                                                            context = context,
+                                                                            childId = child.childId,
+                                                                            safeZone = zone,
+                                                                            enabled = enabled
+                                                                        ) { synced ->
+                                                                            monitoringStatuses =
+                                                                                monitoringStatuses + (
+                                                                                        zone.id to if (synced) {
+                                                                                            "$childName monitoring sent to watch."
+                                                                                        } else {
+                                                                                            "$childName monitoring saved. Watch sync failed."
+                                                                                        }
                                                                                         )
-                                                                                )
 
-                                                                    WearConnectionManager.syncChildSafeZone(
-                                                                        context = context,
-                                                                        childId = child.childId,
-                                                                        safeZone = zone,
-                                                                        enabled = enabled
-                                                                    ) { synced ->
+                                                                            updatingMonitoring =
+                                                                                false
+                                                                        }
+                                                                    } else {
                                                                         monitoringStatuses =
                                                                             monitoringStatuses + (
-                                                                                    zone.id to if (synced) {
-                                                                                        "$childName monitoring sent to watch."
-                                                                                    } else {
-                                                                                        "$childName monitoring saved. Watch sync failed."
-                                                                                    }
+                                                                                    zone.id to message
                                                                                     )
 
                                                                         updatingMonitoring = false
                                                                     }
-                                                                } else {
-                                                                    monitoringStatuses =
-                                                                        monitoringStatuses + (
-                                                                                zone.id to message
-                                                                                )
-
-                                                                    updatingMonitoring = false
                                                                 }
-                                                            }
-                                                    },
-                                                    colors = SwitchDefaults.colors(
-                                                        checkedThumbColor = Color.White,
-                                                        checkedTrackColor = ZoneBlue,
-                                                        checkedBorderColor = ZoneBlue,
-                                                        uncheckedThumbColor = Color.White,
-                                                        uncheckedTrackColor = ZonePinkButton,
-                                                        uncheckedBorderColor = ZoneRed
-                                                    ),
-                                                    modifier = Modifier.height(40.dp)
-                                                )
+                                                        },
+                                                        colors = SwitchDefaults.colors(
+                                                            checkedThumbColor = White,
+                                                            checkedTrackColor = PrimaryBlue,
+                                                            checkedBorderColor = PrimaryBlue,
+                                                            uncheckedThumbColor = White,
+                                                            uncheckedTrackColor = ButtonRed,
+                                                            uncheckedBorderColor = EmergencyRed
+                                                        ),
+                                                        modifier = Modifier.height(40.dp)
+                                                    )
 
-                                                if (!zone.scheduleAlwaysOn && zone.scheduleDays.isEmpty()) {
+                                                    if (!zone.scheduleAlwaysOn && zone.scheduleDays.isEmpty()) {
+                                                        Text(
+                                                            text = "Set schedule days first",
+                                                            color = EmergencyRed,
+                                                            fontFamily = Salsa,
+                                                            fontSize = 12.sp
+                                                        )
+                                                    }
+
+                                                    Spacer(Modifier.width(8.dp))
+
                                                     Text(
-                                                        text = "Set schedule days first",
-                                                        color = ZoneRed,
+                                                        text = if (isEnabled) "On" else "Off",
+                                                        color = if (isEnabled) PrimaryBlue else EmergencyRed,
                                                         fontFamily = Salsa,
-                                                        fontSize = 12.sp
+                                                        fontSize = 16.sp
                                                     )
                                                 }
-
-                                                Spacer(Modifier.width(8.dp))
-
-                                                Text(
-                                                    text = if (isEnabled) "On" else "Off",
-                                                    color = if (isEnabled) ZoneBlue else ZoneRed,
-                                                    fontFamily = Salsa,
-                                                    fontSize = 16.sp
-                                                )
                                             }
                                         }
-                                    }
                                 }
 
                                 val zoneStatus = monitoringStatuses[zone.id].orEmpty()
@@ -351,7 +349,7 @@ fun SafeZoneScreen(
                                 if (zoneStatus.isNotEmpty()) {
                                     Text(
                                         text = zoneStatus,
-                                        color = ZoneBlue,
+                                        color = PrimaryBlue,
                                         fontFamily = Salsa,
                                         fontSize = 12.sp
                                     )
@@ -378,7 +376,10 @@ fun SafeZoneScreen(
                                     value = if (zone.scheduleAlwaysOn) {
                                         "Always Active"
                                     } else {
-                                        val days = if (zone.scheduleDays.isEmpty()) "No days" else zone.scheduleDays.joinToString(", ")
+                                        val days =
+                                            if (zone.scheduleDays.isEmpty()) "No days" else zone.scheduleDays.joinToString(
+                                                ", "
+                                            )
                                         "$days ${zone.scheduleStart}-${zone.scheduleEnd}"
                                     }
                                 )
@@ -396,47 +397,44 @@ fun SafeZoneScreen(
                                 Spacer(Modifier.height(12.dp))
 
 
-                                    Button(
-                                        onClick = { zoneToDelete = zone },
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.85f)
-                                            .align(Alignment.CenterHorizontally)
-                                            .height(48.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = ZonePinkButton,
-                                            contentColor = SecondaryRed
-                                        ),
-                                        border = BorderStroke(1.dp, SecondaryRed)
-                                    ) {
-                                        Text(
-                                            "Delete",
-                                            fontFamily = Salsa,
-                                            fontSize = 16.sp
-                                        )
-                                    }
+                                Button(
+                                    onClick = { zoneToDelete = zone },
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.85f)
+                                        .align(Alignment.CenterHorizontally)
+                                        .height(48.dp),
+                                    shape = buttonShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = ButtonRed,
+                                        contentColor = SecondaryRed
+                                    ),
+                                    border = BorderStroke(1.dp, SecondaryRed)
+                                ) {
+                                    Text(
+                                        "Delete",
+                                        fontFamily = Salsa,
+                                        fontSize = 16.sp
+                                    )
+                                }
 
                                 Spacer(Modifier.height(12.dp))
 
-                                    Button(
-                                        onClick = { onEditClick(zone.id) },
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.85f)
-                                            .align(Alignment.CenterHorizontally)
-                                            .height(48.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = ZoneBlueButton,
-                                            contentColor = SecondaryBlue
-                                        ),
-                                        border = BorderStroke(1.dp, PrimaryBlue)
-                                    ) {
-                                        Text(
-                                            "Edit",
-                                            fontFamily = Salsa,
-                                            fontSize = 16.sp
-                                        )
-                                    }
+                                Button(
+                                    onClick = { onEditClick(zone.id) },
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.85f)
+                                        .align(Alignment.CenterHorizontally)
+                                        .height(48.dp),
+                                    shape = buttonShape,
+                                    colors = blueButtonColors,
+                                    border = blueButtonBorder
+                                ) {
+                                    Text(
+                                        "Edit",
+                                        fontFamily = Salsa,
+                                        fontSize = 16.sp
+                                    )
+                                }
 
 
                             }
@@ -445,18 +443,15 @@ fun SafeZoneScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                 }
-                 Button(
+                Button(
                     onClick = onAddClick,
-                     modifier = Modifier
-                         .fillMaxWidth(0.70f)
-                         .align(Alignment.CenterHorizontally)
-                         .height(48.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ZoneBlueButton,
-                        contentColor = SecondaryBlue
-                    ),
-                    border = BorderStroke(1.dp, PrimaryBlue)
+                    modifier = Modifier
+                        .fillMaxWidth(0.70f)
+                        .align(Alignment.CenterHorizontally)
+                        .height(48.dp),
+                    shape = buttonShape,
+                    colors = blueButtonColors,
+                    border = blueButtonBorder
                 ) {
                     Text(
                         text = "Add Another",
@@ -489,13 +484,14 @@ fun SafeZoneScreen(
                                 if (selectedZone != null && !deletingSafeZone) {
                                     deletingSafeZone = true
 
-                                    SafeZoneRepository().delete(selectedZone.id) { success, message ->
+                                    safeZoneRepository.delete(selectedZone.id) { success, message ->
                                         deletingSafeZone = false
 
                                         if (success) {
                                             safeZones =
                                                 safeZones.filter { it.id != selectedZone.id }
-                                            monitoringStatuses = monitoringStatuses - selectedZone.id
+                                            monitoringStatuses =
+                                                monitoringStatuses - selectedZone.id
                                             zoneToDelete = null
 
                                             publishSafeZoneDeletion(
@@ -522,10 +518,10 @@ fun SafeZoneScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = ZoneRed
+                                    color = EmergencyRed
                                 )
                             } else {
-                                Text("Delete", color = ZoneRed)
+                                Text("Delete", color = EmergencyRed)
                             }
                         }
                     },
@@ -543,41 +539,48 @@ fun SafeZoneScreen(
         }
     }
 }
-    @Composable
-    private fun ZoneDetail(
-        label: String,
-        value: String
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "$label ",
-                color = ZoneRed,
-                fontFamily = Salsa,
-                fontSize = 20.sp
-            )
 
-            Text(
-                text = value,
-                color = ZoneBlue,
-                fontFamily = Salsa,
-                fontSize = 20.sp
-            )
-        }
+@Composable
+private fun ZoneDetail(
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "$label ",
+            color = EmergencyRed,
+            fontFamily = Salsa,
+            fontSize = 20.sp
+        )
+
+        Text(
+            text = value,
+            color = PrimaryBlue,
+            fontFamily = Salsa,
+            fontSize = 20.sp
+        )
     }
+}
+
 private fun scheduleStatus(zone: SafeZone): String {
     if (zone.scheduleAlwaysOn) return "Active now"
-    val dayName = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
-        java.util.Calendar.SUNDAY -> "Sun"
-        java.util.Calendar.MONDAY -> "Mon"
-        java.util.Calendar.TUESDAY -> "Tue"
-        java.util.Calendar.WEDNESDAY -> "Wed"
-        java.util.Calendar.THURSDAY -> "Thu"
-        java.util.Calendar.FRIDAY -> "Fri"
-        java.util.Calendar.SATURDAY -> "Sat"
+
+    val dayName = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
+        Calendar.SUNDAY -> "Sun"
+        Calendar.MONDAY -> "Mon"
+        Calendar.TUESDAY -> "Tue"
+        Calendar.WEDNESDAY -> "Wed"
+        Calendar.THURSDAY -> "Thu"
+        Calendar.FRIDAY -> "Fri"
+        Calendar.SATURDAY -> "Sat"
         else -> ""
     }
-    if (!zone.scheduleDays.contains(dayName)) return "Outside schedule"
-    return "Active now"
+
+    return if (dayName in zone.scheduleDays) {
+        "Active now"
+    } else {
+        "Outside schedule"
+    }
 }

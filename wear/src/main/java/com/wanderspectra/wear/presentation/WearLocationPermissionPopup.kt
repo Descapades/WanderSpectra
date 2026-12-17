@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -28,10 +29,24 @@ fun WearLocationPermissionPopup(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnLocationPermissionGranted by rememberUpdatedState(
+        onLocationPermissionGranted
+    )
 
     var hasPermission by remember { mutableStateOf(WearLocationManager.hasLocationPermission(context)) }
     var showRequestPopup by remember { mutableStateOf(!hasPermission) }
     var showDeniedPopup by remember { mutableStateOf(false) }
+
+    fun handlePermissionGranted() {
+        hasPermission = true
+        showRequestPopup = false
+        showDeniedPopup = false
+        currentOnLocationPermissionGranted()
+    }
+
+    fun handlePermissionDenied() {
+        handlePermissionDenied()
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -39,9 +54,7 @@ fun WearLocationPermissionPopup(
                 val currentPermission = WearLocationManager.hasLocationPermission(context)
                 hasPermission = currentPermission
                 if (currentPermission) {
-                    showRequestPopup = false
-                    showDeniedPopup = false
-                    onLocationPermissionGranted()
+                    handlePermissionGranted()
                 }
             }
         }
@@ -57,11 +70,7 @@ fun WearLocationPermissionPopup(
         val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
-            hasPermission = true
-            showRequestPopup = false
-            showDeniedPopup = false
-
-            onLocationPermissionGranted()
+            handlePermissionGranted()
         } else {
             showRequestPopup = false
             showDeniedPopup = true
@@ -70,7 +79,7 @@ fun WearLocationPermissionPopup(
 
     if (showRequestPopup && !hasPermission) {
         Dialog(
-            showDialog = showRequestPopup,
+            showDialog = true,
             onDismissRequest = {
                 showRequestPopup = false
                 showDeniedPopup = true
@@ -112,7 +121,7 @@ fun WearLocationPermissionPopup(
 
     if (showDeniedPopup && !hasPermission) {
         Dialog(
-            showDialog = showDeniedPopup,
+            showDialog = true,
             onDismissRequest = {
                 activity.finish()
             }

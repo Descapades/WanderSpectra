@@ -1,6 +1,5 @@
 package com.wanderspectra.app
 
-import SightingReportDetailScreen
 import android.location.Geocoder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
@@ -34,13 +33,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
@@ -55,7 +51,6 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 private val AlertRed = Color(0xFFC34A5B)
-private val AlertCream = Color(0xFFEEE9D5)
 private val ButtonPink = Color(0xFFE5A1A7)
 private val ProfileBlue = Color(0xFF9BBACA)
 
@@ -72,7 +67,6 @@ data class AlertSighting(
 @Composable
 fun CommunityAlertDetailScreen(
     alert: CommunityAlert,
-    onBack: () -> Unit,
     onReportSighting: () -> Unit,
     onViewChildProfile: (() -> Unit)? = null,
     onSightingBackHandlerChanged: ((() -> Unit)?) -> Unit = {}
@@ -85,14 +79,12 @@ fun CommunityAlertDetailScreen(
                 { selectedSighting = null }
             } else {
                 null
-            }
-        )
+            })
     }
 
     if (selectedSighting != null) {
         SightingReportDetailScreen(
-            sighting = selectedSighting!!,
-            onBack = { selectedSighting = null }
+            sighting = selectedSighting!!
         )
         return
     }
@@ -101,21 +93,17 @@ fun CommunityAlertDetailScreen(
     var sightingsError by remember(alert.id) { mutableStateOf<String?>(null) }
 
     DisposableEffect(alert.id) {
-        val registration = FirebaseFirestore.getInstance()
-            .collection("sightingReports")
+        val registration = FirebaseFirestore.getInstance().collection("sightingReports")
             .whereEqualTo("communityAlertId", alert.id)
             .orderBy("submittedAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
                     android.util.Log.e(
-                        "WanderSpectra",
-                        "Error loading sighting reports",
-                        error
+                        "WanderSpectra", "Error loading sighting reports", error
                     )
 
-                    sightingsError = error.message
-                        ?: "Unable to load sightings."
+                    sightingsError = error.message ?: "Unable to load sightings."
 
                     return@addSnapshotListener
                 }
@@ -126,14 +114,7 @@ fun CommunityAlertDetailScreen(
                     val latitude = document.getDouble("latitude")
                     val longitude = document.getDouble("longitude")
 
-                    if (
-                        latitude == null ||
-                        longitude == null ||
-                        !latitude.isFinite() ||
-                        !longitude.isFinite() ||
-                        latitude !in -90.0..90.0 ||
-                        longitude !in -180.0..180.0
-                    ) {
+                    if (latitude == null || longitude == null || !latitude.isFinite() || !longitude.isFinite() || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
                         null
                     } else {
                         AlertSighting(
@@ -157,18 +138,12 @@ fun CommunityAlertDetailScreen(
     val context = LocalContext.current
     val isResolved = alert.status == "RESOLVED"
 
-    val publicLocation = if (
-        alert.latitude != null &&
-        alert.longitude != null &&
-        alert.latitude.isFinite() &&
-        alert.longitude.isFinite() &&
-        alert.latitude in -90.0..90.0 &&
-        alert.longitude in -180.0..180.0
-    ) {
-        LatLng(alert.latitude, alert.longitude)
-    } else {
-        null
-    }
+    val publicLocation =
+        if (alert.latitude != null && alert.longitude != null && alert.latitude.isFinite() && alert.longitude.isFinite() && alert.latitude in -90.0..90.0 && alert.longitude in -180.0..180.0) {
+            LatLng(alert.latitude, alert.longitude)
+        } else {
+            null
+        }
 
 
     var publicLocationAddress by remember(publicLocation) {
@@ -176,80 +151,32 @@ fun CommunityAlertDetailScreen(
     }
 
     LaunchedEffect(publicLocation) {
-        val location = publicLocation
 
-        if (location == null) {
+        if (publicLocation == null) {
             publicLocationAddress = "Location unavailable"
             return@LaunchedEffect
         }
-
-        publicLocationAddress = "Loading location..."
 
         publicLocationAddress = withContext(Dispatchers.IO) {
             try {
                 @Suppress("DEPRECATION")
                 Geocoder(context, Locale.getDefault())
                     .getFromLocation(
-                        location.latitude,
-                        location.longitude,
+                        publicLocation.latitude,
+                        publicLocation.longitude,
                         1
                     )
                     ?.firstOrNull()
                     ?.getAddressLine(0)
                     ?: "Location unavailable"
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 "Location unavailable"
             }
         }
     }
 
-    val cameraPositionState = rememberCameraPositionState()
-
-    LaunchedEffect(alert.id, publicLocation, sightings) {
-        val locations = buildList {
-            publicLocation?.let { add(it) }
-
-            sightings.forEach { sighting ->
-                add(
-                    LatLng(
-                        sighting.latitude,
-                        sighting.longitude
-                    )
-                )
-            }
-        }
-
-        when (locations.size) {
-            0 -> Unit
-
-            1 -> {
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLngZoom(
-                        locations.first(),
-                        14f
-                    )
-                )
-            }
-
-            else -> {
-                val bounds = LatLngBounds.builder().apply {
-                    locations.forEach { include(it) }
-                }.build()
-
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLngBounds(
-                        bounds,
-                        100
-                    )
-                )
-            }
-        }
-    }
-
     val lastUpdated = (alert.updatedAt ?: alert.createdAt)?.let {
-        val elapsed = (
-                System.currentTimeMillis() - it.toDate().time
-                ).coerceAtLeast(0L)
+        val elapsed = (System.currentTimeMillis() - it.toDate().time).coerceAtLeast(0L)
 
         val minutes = TimeUnit.MILLISECONDS.toMinutes(elapsed)
         val hours = TimeUnit.MILLISECONDS.toHours(elapsed)
@@ -331,8 +258,7 @@ fun CommunityAlertDetailScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
 
                     horizontalAlignment = Alignment.Start
                 ) {
@@ -342,15 +268,13 @@ fun CommunityAlertDetailScreen(
                         fontSize = 18.sp,
                         lineHeight = 23.sp,
                         color = PrimaryBlue,
-                        modifier = Modifier
-                            .fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -368,183 +292,175 @@ fun CommunityAlertDetailScreen(
                         )
                     }
                 }
-                } else {
+            } else {
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Status: ",
-                            fontFamily = Salsa,
-                            fontSize = 18.sp,
-                            color = EmergencyRed
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Status: ",
+                        fontFamily = Salsa,
+                        fontSize = 18.sp,
+                        color = EmergencyRed
+                    )
 
+                    Text(
+                        text = "RESOLVED", fontFamily = Salsa, fontSize = 18.sp, color = PrimaryBlue
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val resolvedDate = alert.resolvedAt?.toDate()?.let {
+                    val date = SimpleDateFormat(
+                        "MMM d, yyyy", Locale.getDefault()
+                    ).format(it)
+
+                    val time = SimpleDateFormat(
+                        "h:mm a", Locale.getDefault()
+                    ).format(it)
+
+                    "$date\nat $time"
+                } ?: "Unavailable"
+
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = EmergencyRed)) {
+                            append("Found Safe: ")
+                        }
+                        withStyle(SpanStyle(color = PrimaryBlue)) {
+                            append(resolvedDate)
+                        }
+                    },
+                    fontFamily = Salsa,
+                    fontSize = 18.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
+
+
+            }
+
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            if (!isResolved) {
+                Text(
+                    text = "Reported Sightings:",
+                    fontFamily = Salsa,
+                    fontSize = 24.sp,
+                    color = SecondaryBlue,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                when {
+                    sightingsError != null -> {
                         Text(
-                            text = "RESOLVED",
-                            fontFamily = Salsa,
-                            fontSize = 18.sp,
-                            color = PrimaryBlue
+                            text = sightingsError.orEmpty(),
+                            color = SecondaryRed,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    sightings.isEmpty() -> {
+                        Text(
+                            text = "No sightings reported yet.",
+                            fontFamily = Salsa,
+                            fontSize = 18.sp,
+                            color = PrimaryBlue,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                    val resolvedDate = alert.resolvedAt?.toDate()?.let {
-                        val date = SimpleDateFormat(
-                            "MMM d, yyyy",
-                            Locale.getDefault()
-                        ).format(it)
+                    else -> {
+                        val dateFormatter = SimpleDateFormat(
+                            "MMM d, yyyy 'at' h:mm a", Locale.getDefault()
+                        )
 
-                        val time = SimpleDateFormat(
-                            "h:mm a",
-                            Locale.getDefault()
-                        ).format(it)
-
-                        "$date\nat $time"
-                    } ?: "Unavailable"
-
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = EmergencyRed)) {
-                                append("Found Safe: ")
-                            }
-                            withStyle(SpanStyle(color = PrimaryBlue)) {
-                                append(resolvedDate)
-                            }
-                        },
-                        fontFamily = Salsa,
-                        fontSize = 18.sp,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
-
-
-                }
-
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                if (!isResolved) {
-                    Text(
-                        text = "Reported Sightings:",
-                        fontFamily = Salsa,
-                        fontSize = 24.sp,
-                        color = SecondaryBlue,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    when {
-                        sightingsError != null -> {
-                            Text(
-                                text = sightingsError.orEmpty(),
-                                color = SecondaryRed,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        sightings.isEmpty() -> {
-                            Text(
-                                text = "No sightings reported yet.",
-                                fontFamily = Salsa,
-                                fontSize = 18.sp,
-                                color = PrimaryBlue,
+                        sightings.forEach { sighting ->
+                            Surface(
+                                onClick = {
+                                    selectedSighting = sighting
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                            )
-                        }
-                        else -> {
-                            val dateFormatter = SimpleDateFormat(
-                                "MMM d, yyyy 'at' h:mm a",
-                                Locale.getDefault()
-                            )
-
-                            sightings.forEach { sighting ->
-                                Surface(
-                                    onClick = {
-                                        selectedSighting = sighting
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 10.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = CardCream,
-                                    border = BorderStroke(1.dp, PrimaryBlue)
+                                    .padding(bottom = 10.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = CardCream,
+                                border = BorderStroke(1.dp, PrimaryBlue)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = sighting.sightingTime?.toDate()?.let {
-                                                dateFormatter.format(it)
-                                            } ?: "Unknown Date",
-                                            fontFamily = Salsa,
-                                            fontSize = 18.sp,
-                                            color = EmergencyRed,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    Text(text = sighting.sightingTime?.toDate()?.let {
+                                        dateFormatter.format(it)
+                                    } ?: "Unknown Date",
+                                        fontFamily = Salsa,
+                                        fontSize = 18.sp,
+                                        color = EmergencyRed,
+                                        modifier = Modifier.weight(1f))
 
-                                        Text(
-                                            text = "›",
-                                            fontFamily = Salsa,
-                                            fontSize = 28.sp,
-                                            color = EmergencyRed
-                                        )
-                                    }
+                                    Text(
+                                        text = "›",
+                                        fontFamily = Salsa,
+                                        fontSize = 28.sp,
+                                        color = EmergencyRed
+                                    )
                                 }
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (onViewChildProfile != null) {
-                        Button(
-                            onClick = { onViewChildProfile.invoke() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ProfileBlue
-                            ),
-                            border = BorderStroke(1.dp, SecondaryBlue)
-                        ) {
-                            Text(
-                                text = "View Child Profile",
-                                fontFamily = Salsa,
-                                fontSize = 20.sp,
-                                color = SecondaryBlue
-                            )
-                        }
-                    }
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                if (!isResolved) {
+                if (onViewChildProfile != null) {
                     Button(
-                        onClick = onReportSighting,
+                        onClick = { onViewChildProfile.invoke() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ButtonPink
+                            containerColor = ProfileBlue
                         ),
-                        border = BorderStroke(1.dp, SecondaryRed)
+                        border = BorderStroke(1.dp, SecondaryBlue)
                     ) {
                         Text(
-                            text = "Report Sighting",
+                            text = "View Child Profile",
                             fontFamily = Salsa,
                             fontSize = 20.sp,
-                            color = SecondaryRed
+                            color = SecondaryBlue
                         )
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            if (!isResolved) {
+                Button(
+                    onClick = onReportSighting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ButtonPink
+                    ),
+                    border = BorderStroke(1.dp, SecondaryRed)
+                ) {
+                    Text(
+                        text = "Report Sighting",
+                        fontFamily = Salsa,
+                        fontSize = 20.sp,
+                        color = SecondaryRed
+                    )
+                }
+            }
         }
     }
+}

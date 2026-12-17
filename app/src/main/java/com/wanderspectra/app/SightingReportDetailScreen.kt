@@ -1,3 +1,5 @@
+package com.wanderspectra.app
+
 import android.location.Geocoder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -30,7 +32,6 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.wanderspectra.app.AlertSighting
 import com.wanderspectra.app.ui.theme.CardCream
 import com.wanderspectra.app.ui.theme.EmergencyRed
 import com.wanderspectra.app.ui.theme.PrimaryBlue
@@ -43,15 +44,17 @@ import java.util.Locale
 
 @Composable
 fun SightingReportDetailScreen(
-    sighting: AlertSighting,
-    onBack: () -> Unit
+    sighting: AlertSighting
 ) {
-    val dateFormatter = SimpleDateFormat(
-        "MMMM d, yyyy 'at' h:mm a",
-        Locale.getDefault()
-    )
+    val dateFormatter = remember {
+        SimpleDateFormat(
+            "MMMM d, yyyy 'at' h:mm a",
+            Locale.getDefault()
+        )
+    }
 
     val context = LocalContext.current
+    val cardShape = RoundedCornerShape(12.dp)
 
     var sightingAddress by remember(
         sighting.latitude,
@@ -73,7 +76,7 @@ fun SightingReportDetailScreen(
                     ?.firstOrNull()
                     ?.getAddressLine(0)
                     ?: "Street address unavailable"
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 "Street address unavailable"
             }
         }
@@ -86,12 +89,12 @@ fun SightingReportDetailScreen(
             .padding(16.dp)
             .background(
                 color = CardCream,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .border(
                 width = 1.dp,
                 color = PrimaryBlue,
-                shape = RoundedCornerShape(12.dp)
+                shape = cardShape
             )
             .padding(16.dp)
     ) {
@@ -103,26 +106,6 @@ fun SightingReportDetailScreen(
         )
 
         Spacer(modifier = Modifier.height(24.dp))
-
-        @Composable
-        fun ReportField(label: String, value: String) {
-            Text(
-                text = label,
-                fontFamily = Salsa,
-                fontSize = 18.sp,
-                color = EmergencyRed
-            )
-
-            Text(
-                text = value,
-                fontFamily = Salsa,
-                fontSize = 18.sp,
-                color = PrimaryBlue,
-                modifier = Modifier.padding(start = 14.dp)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
 
         ReportField(
             "Date and Time:",
@@ -153,6 +136,10 @@ fun SightingReportDetailScreen(
             )
         }
 
+        val sightingMarkerState = remember(sightingLocation) {
+            MarkerState(position = sightingLocation)
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,7 +152,7 @@ fun SightingReportDetailScreen(
                 cameraPositionState = cameraPositionState
             ) {
                 Marker(
-                    state = MarkerState(position = sightingLocation),
+                    state = sightingMarkerState,
                     title = "Reported Sighting",
                     icon = BitmapDescriptorFactory.defaultMarker(
                         BitmapDescriptorFactory.HUE_AZURE
@@ -181,4 +168,24 @@ fun SightingReportDetailScreen(
             sighting.details.ifBlank { "None provided" }
         )
     }
+}
+
+@Composable
+private fun ReportField(label: String, value: String) {
+    Text(
+        text = label,
+        fontFamily = Salsa,
+        fontSize = 18.sp,
+        color = EmergencyRed
+    )
+
+    Text(
+        text = value,
+        fontFamily = Salsa,
+        fontSize = 18.sp,
+        color = PrimaryBlue,
+        modifier = Modifier.padding(start = 14.dp)
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
 }

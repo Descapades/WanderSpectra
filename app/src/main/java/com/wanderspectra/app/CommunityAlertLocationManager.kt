@@ -12,8 +12,7 @@ import com.google.android.gms.tasks.CancellationToken
 class CommunityAlertLocationManager(
     private val context: Context
 ) {
-    private val locationClient =
-        LocationServices.getFusedLocationProviderClient(context)
+    private val locationClient = LocationServices.getFusedLocationProviderClient(context)
 
     @SuppressLint("MissingPermission")
     fun getCurrentLocation(
@@ -28,13 +27,11 @@ class CommunityAlertLocationManager(
         }
 
         val finePermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
+            context, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
         val coarsePermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!finePermission && !coarsePermission) {
@@ -55,8 +52,7 @@ class CommunityAlertLocationManager(
                 } else {
                     onFailure("Unable to determine current location.")
                 }
-            }
-            .addOnFailureListener { exception ->
+            }.addOnFailureListener { exception ->
                 onFailure(
                     exception.message ?: "Unable to retrieve location."
                 )

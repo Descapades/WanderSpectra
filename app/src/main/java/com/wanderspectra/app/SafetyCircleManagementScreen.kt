@@ -26,14 +26,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SafetyCircleManagementScreen(
     caregiverId: String,
-    childId: String,
-    repository: SafetyCircleRepository = remember {
-        SafetyCircleRepository()
-    },
     onBackHandlerChanged: (() -> Unit) -> Unit,
     onBackAvailabilityChanged: (Boolean) -> Unit
 ) {
-    key(caregiverId, childId) {
+    val repository = remember { SafetyCircleRepository() }
+    key(caregiverId) {
         var members by remember { mutableStateOf<List<SafetyCircleMember>>(emptyList()) }
         var loading by remember { mutableStateOf(true) }
         var busy by remember { mutableStateOf(false) }
@@ -41,12 +38,14 @@ fun SafetyCircleManagementScreen(
         var removal by remember { mutableStateOf<SafetyCircleMember?>(null) }
         var formMember by remember { mutableStateOf<SafetyCircleMember?>(null) }
         var viewingMember by remember { mutableStateOf<SafetyCircleMember?>(null) }
-        val available = caregiverId.isNotBlank() && childId.isNotBlank()
+        val available = caregiverId.isNotBlank()
         var disposed by remember { mutableStateOf(false) }
 
         SideEffect {
             onBackAvailabilityChanged(
-                viewingMember != null || formMember != null || removal != null
+                viewingMember != null ||
+                        formMember != null ||
+                        removal != null
             )
 
             onBackHandlerChanged {
@@ -57,6 +56,7 @@ fun SafetyCircleManagementScreen(
                         error = null
                         formMember = null
                     }
+
                     viewingMember != null -> viewingMember = null
                 }
             }
@@ -65,72 +65,38 @@ fun SafetyCircleManagementScreen(
         DisposableEffect(Unit) { onDispose { disposed = true } }
         fun load() {
             if (!available || busy || disposed) return
+
             loading = true
             error = null
-            repository.getMembersForCaregiver(
-                caregiverId,
 
+            repository.getMembersForCaregiver(
+                caregiverId = caregiverId,
                 onSuccess = { allMembers ->
                     if (!disposed) {
-                        if (allMembers.isEmpty()) {
-                            members = emptyList()
-                            loading = false
-                        } else {
-                            val matchingMembers = mutableListOf<SafetyCircleMember>()
-                            var remaining = allMembers.size
-                            var failed = false
-
-                            allMembers.forEach { member ->
-                                repository.isMemberAssignedToChild(
-                                    member = member,
-                                    childId = childId,
-                                    onSuccess = { isAssigned ->
-                                        if (!disposed && !failed) {
-                                            if (isAssigned) {
-                                                matchingMembers.add(member)
-                                            }
-
-                                            remaining--
-
-                                            if (remaining == 0) {
-                                                members = matchingMembers.sortedBy {
-                                                    it.name.lowercase()
-                                                }
-                                                loading = false
-                                            }
-                                        }
-                                    },
-                                    onError = { exception ->
-                                        if (!disposed && !failed) {
-                                            failed = true
-                                            error = caregiverDataError(
-                                                exception,
-                                                "Unable to load child assignments. Please try again."
-                                            )
-                                            loading = false
-                                        }
-                                    }
-                                )
-                            }
+                        members = allMembers.sortedBy {
+                            it.name.lowercase()
                         }
+                        loading = false
                     }
                 },
-
-                onError = {
+                onError = { exception ->
                     if (!disposed) {
                         error = caregiverDataError(
-                            it,
+                            exception,
                             "Unable to load Safety Circle members. Please try again."
                         )
                         loading = false
                     }
-                })
+                }
+            )
         }
-        LaunchedEffect(caregiverId, childId) { load() }
+
+        LaunchedEffect(caregiverId) { load() }
+
         Column(Modifier.fillMaxSize()) {
             if (!available) {
                 Text(
-                    "Sign in and load a child profile to manage the Safety Circle.",
+                    "Sign in to manage the Safety Circle.",
                     Modifier.padding(16.dp)
                 )
             } else {
@@ -151,9 +117,6 @@ fun SafetyCircleManagementScreen(
                     if (selectedViewingMember != null) {
                         SafetyCircleMemberDetailsScreen(
                             member = selectedViewingMember,
-                            onBack = {
-                                viewingMember = null
-                            },
                             onEdit = {
                                 formMember = selectedViewingMember
                                 viewingMember = null
@@ -167,12 +130,6 @@ fun SafetyCircleManagementScreen(
                             member = selectedMember,
                             saveError = error,
                             isSaving = busy,
-                            onBack = {
-                                if (!busy) {
-                                    error = null
-                                    formMember = null
-                                }
-                            },
                             onSave = { updatedMember, selectedChildIds ->
                                 if (!busy && selectedChildIds.isNotEmpty()) {
                                     val memberToSave = updatedMember.copy(
@@ -217,18 +174,15 @@ fun SafetyCircleManagementScreen(
                                     memberId = member.memberId,
                                     name = member.name,
                                     relationship = member.relationship,
-                                    phone = member.phone,
                                     isActive = member.isActive,
                                     elopementAlertsEnabled = member.elopementAlertsEnabled,
                                     locationAccess = member.locationAccess
                                 )
                             },
                             onAddMember = {
-                                if (!busy && !loading) {
-                                    error = null
+                                if (!busy && !loading && error == null) {
                                     formMember = SafetyCircleMember(
-                                        caregiverId = caregiverId,
-                                        childId = childId
+                                        caregiverId = caregiverId
                                     )
                                 }
                             },
@@ -268,12 +222,13 @@ fun SafetyCircleManagementScreen(
                                         }
                                         busy = false
                                         removal = null
+                                        load()
                                     }
                                 },
                                 onError = {
                                     if (!disposed) {
-                                        busy = false; error =
-                                            it.localizedMessage ?: "Unable to remove member."
+                                        busy = false
+                                        error = it.localizedMessage ?: "Unable to remove member."
                                     }
                                 })
                         }) { Text(if (busy) "Removing..." else "Remove") }

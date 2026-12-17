@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +50,26 @@ fun IncidentNotesScreen(
         mutableStateOf(initialPossibleTrigger)
     }
 
+    val notesFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = CardCream,
+        unfocusedContainerColor = CardCream,
+        focusedBorderColor = PrimaryBlue,
+        unfocusedBorderColor = PrimaryBlue,
+        disabledBorderColor = PrimaryBlue,
+        errorBorderColor = PrimaryBlue,
+        focusedLabelColor = SecondaryBlue,
+        unfocusedLabelColor = SecondaryBlue,
+        cursorColor = PrimaryBlue,
+        focusedTextColor = SecondaryBlue,
+        unfocusedTextColor = SecondaryBlue
+    )
+
+    val notesFieldTextStyle = TextStyle(
+        fontFamily = Salsa,
+        fontSize = 20.sp,
+        color = SecondaryBlue
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -81,24 +99,8 @@ fun IncidentNotesScreen(
                 .fillMaxWidth()
                 .heightIn(min = 180.dp),
             shape = RoundedCornerShape(12.dp),
-            textStyle = TextStyle(
-                fontFamily = Salsa,
-                fontSize = 20.sp,
-                color = SecondaryBlue
-            ),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CardCream,
-                unfocusedContainerColor = CardCream,
-                focusedBorderColor = PrimaryBlue,
-                unfocusedBorderColor = PrimaryBlue,
-                disabledBorderColor = PrimaryBlue,
-                errorBorderColor = PrimaryBlue,
-                focusedLabelColor = SecondaryBlue,
-                unfocusedLabelColor = SecondaryBlue,
-                cursorColor = PrimaryBlue,
-                focusedTextColor = SecondaryBlue,
-                unfocusedTextColor = SecondaryBlue,
-            )
+            textStyle = notesFieldTextStyle,
+            colors = notesFieldColors
         )
 
         OutlinedTextField(
@@ -114,24 +116,8 @@ fun IncidentNotesScreen(
                 .fillMaxWidth()
                 .heightIn(min = 180.dp),
             shape = RoundedCornerShape(12.dp),
-            textStyle = TextStyle(
-                fontFamily = Salsa,
-                fontSize = 20.sp,
-                color = SecondaryBlue
-            ),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CardCream,
-                unfocusedContainerColor = CardCream,
-                focusedBorderColor = PrimaryBlue,
-                unfocusedBorderColor = PrimaryBlue,
-                disabledBorderColor = PrimaryBlue,
-                errorBorderColor = PrimaryBlue,
-                focusedLabelColor = SecondaryBlue,
-                unfocusedLabelColor = SecondaryBlue,
-                cursorColor = PrimaryBlue,
-                focusedTextColor = SecondaryBlue,
-                unfocusedTextColor = SecondaryBlue,
-            )
+            textStyle = notesFieldTextStyle,
+            colors = notesFieldColors
         )
 
         Button(

@@ -1,9 +1,15 @@
 package com.wanderspectra.wear.presentation
 
+import android.content.Context
 import android.location.Location
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 data class WearSafeZone(
     val id: String = "",
@@ -35,8 +41,30 @@ data class SafeZoneReentryEvent(
 
 object WearSafetyStateRepository {
 
+    private const val PREFS_NAME = "wear_safety_state"
+    private const val KEY_CAREGIVER_ELOPEMENT = "caregiver_elopement_active"
+
+    private var caregiverElopementActive = false
+    private var geofenceElopementDetected = false
+
     private val _isElopementDetected = MutableStateFlow(false)
-    val isElopementDetected: StateFlow<Boolean> = _isElopementDetected.asStateFlow()
+    val isElopementDetected: StateFlow<Boolean> =
+        _isElopementDetected.asStateFlow()
+
+    private fun getSafetyPreferences(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun restoreCaregiverElopementState(context: Context) {
+        caregiverElopementActive = getSafetyPreferences(context)
+            .getBoolean(KEY_CAREGIVER_ELOPEMENT, false)
+
+        updateElopementState()
+    }
+
+    private fun updateElopementState() {
+        _isElopementDetected.value =
+            caregiverElopementActive || geofenceElopementDetected
+    }
 
     private val _isPlayingSound = MutableStateFlow(false)
     val isPlayingSound: StateFlow<Boolean> = _isPlayingSound.asStateFlow()
@@ -56,37 +84,51 @@ object WearSafetyStateRepository {
     val safeZoneReentryEvent: StateFlow<SafeZoneReentryEvent?> =
         _safeZoneReentryEvent.asStateFlow()
 
-    fun setElopementDetected(detected: Boolean) {
-        _isElopementDetected.value = detected
+    fun setElopementDetected(context: Context, detected: Boolean) {
+        caregiverElopementActive = detected
+
+        getSafetyPreferences(context)
+            .edit()
+            .putBoolean(KEY_CAREGIVER_ELOPEMENT, detected)
+            .apply()
+
+        updateElopementState()
     }
 
     fun setPlayingSound(playing: Boolean) {
         _isPlayingSound.value = playing
     }
 
+    private fun resetSafeZoneEvents() {
+        wasInsideSafeZone = null
+        _safeZoneExitEvent.value = null
+        _safeZoneReentryEvent.value = null
+    }
+
+    private fun resetGeofenceElopementState() {
+        geofenceElopementDetected = false
+        updateElopementState()
+    }
+
     fun updateActiveSafeZone(safeZone: WearSafeZone) {
         val previousZone = _activeSafeZone.value
 
         if (previousZone != safeZone) {
-            wasInsideSafeZone = null
-            _safeZoneExitEvent.value = null
-            _safeZoneReentryEvent.value = null
+            resetSafeZoneEvents()
         }
 
         _activeSafeZone.value = safeZone
 
         if (!safeZone.monitoringEnabled) {
             wasInsideSafeZone = null
-            _isElopementDetected.value = false
+            resetGeofenceElopementState()
         }
     }
 
     fun clearActiveSafeZone() {
         _activeSafeZone.value = null
-        _isElopementDetected.value = false
-        wasInsideSafeZone = null
-        _safeZoneExitEvent.value = null
-        _safeZoneReentryEvent.value = null
+        resetGeofenceElopementState()
+        resetSafeZoneEvents()
     }
 
     fun checkLocationAgainstSafeZone(
@@ -97,7 +139,7 @@ object WearSafetyStateRepository {
         val safeZone = _activeSafeZone.value
 
         if (safeZone == null || !safeZone.monitoringEnabled) {
-            _isElopementDetected.value = false
+            resetGeofenceElopementState()
             wasInsideSafeZone = null
             return
         }
@@ -114,7 +156,7 @@ object WearSafetyStateRepository {
 
         if (accuracyIsValid) {
             val distanceFromBoundary =
-                kotlin.math.abs(distanceMeters - safeZone.radiusMeters)
+                abs(distanceMeters - safeZone.radiusMeters)
 
             if (distanceFromBoundary <= accuracyMeters) {
                 // GPS uncertainty overlaps the Safe Zone boundary.
@@ -122,7 +164,8 @@ object WearSafetyStateRepository {
                 return
             }
         }
-        // Generate an event only for an actual inside-to-outside transition.
+        // Generate an exit event when the child transitions outside
+        // or the first reliable location reading is outside the Safe Zone.
         if (wasInsideSafeZone != false && !isInside) {
             _safeZoneExitEvent.value = SafeZoneExitEvent(
                 childId = safeZone.childId,
@@ -146,8 +189,9 @@ object WearSafetyStateRepository {
 
         wasInsideSafeZone = isInside
 
-        // Preserve the existing Stop and Wait behavior.
-        _isElopementDetected.value = !isInside
+        // Update geofence state without overriding caregiver elopement.
+        geofenceElopementDetected = !isInside
+        updateElopementState()
     }
 
     fun calculateDistanceMeters(
@@ -165,7 +209,7 @@ object WearSafetyStateRepository {
         }
     }
 
-    fun haversineDistanceMeters(
+    private fun haversineDistanceMeters(
         lat1: Double,
         lng1: Double,
         lat2: Double,
@@ -174,10 +218,13 @@ object WearSafetyStateRepository {
         val earthRadiusMeters = 6371000.0
         val dLat = Math.toRadians(lat2 - lat1)
         val dLng = Math.toRadians(lng2 - lng1)
-        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
-                Math.sin(dLng / 2) * Math.sin(dLng / 2)
-        val c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+
+        val a = sin(dLat / 2) * sin(dLat / 2) +
+                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
+                sin(dLng / 2) * sin(dLng / 2)
+
+        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+
         return (earthRadiusMeters * c).toFloat()
     }
 }

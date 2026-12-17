@@ -67,9 +67,9 @@ import java.util.Locale
 fun IncidentReportScreen(
     report: IncidentRecord,
     modifier: Modifier = Modifier,
-    onBackHandlerChanged: ((() -> Unit)?) -> Unit = {},
-    onBackAvailabilityChanged: (Boolean) -> Unit = {},
-    onNotesSaved: (String, String) -> Unit = { _, _ -> }
+    onBackHandlerChanged: ((() -> Unit)?) -> Unit,
+    onBackAvailabilityChanged: (Boolean) -> Unit,
+    onNotesSaved: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     var incidentNotes by remember(report.incidentId) { mutableStateOf(report.notes) }
@@ -88,7 +88,6 @@ fun IncidentReportScreen(
         )
     }
 
-    var notesDraft by remember(report.incidentId) { mutableStateOf(report.notes) }
     var destinationAddress by remember(report.incidentId) { mutableStateOf("Not recorded") }
 
     LaunchedEffect(
@@ -113,7 +112,7 @@ fun IncidentReportScreen(
                 } else {
                     val results = FloatArray(1)
 
-                    android.location.Location.distanceBetween(
+                    Location.distanceBetween(
                         startLatitude,
                         startLongitude,
                         pointLatitude,
@@ -156,7 +155,9 @@ fun IncidentReportScreen(
             null
         }
 
-    val statusText = when (report.status.lowercase()) {
+    val normalizedStatus = report.status.lowercase()
+
+    val statusText = when (normalizedStatus) {
         "open", "active" -> "Active"
         "closed", "resolved", "safe" -> "Resolved"
         else -> "Not recorded"
@@ -164,7 +165,7 @@ fun IncidentReportScreen(
 
     if (showNotesScreen) {
         IncidentNotesScreen(
-            initialNotes = notesDraft,
+            initialNotes = incidentNotes,
             initialPossibleTrigger = incidentPossibleTrigger,
             onSave = { updatedNotes, updatedTrigger ->
                 IncidentRepository().updateIncidentNotes(
@@ -174,7 +175,6 @@ fun IncidentReportScreen(
                     onSuccess = {
                         incidentNotes = updatedNotes
                         incidentPossibleTrigger = updatedTrigger
-                        notesDraft = updatedNotes
                         onNotesSaved(updatedNotes, updatedTrigger)
                         showNotesScreen = false
                     },
@@ -274,7 +274,7 @@ fun IncidentReportScreen(
                 value = statusText
             )
 
-            if (report.status.lowercase() in listOf("closed", "resolved", "safe")) {
+            if (normalizedStatus in listOf("closed", "resolved", "safe")) {
                 val resolutionText = when (report.resolutionType) {
                     "RETURNED_TO_SAFE_ZONE" -> "Returned to Safe Zone"
                     "CAREGIVER_CONFIRMED_SAFE" -> "Manually Marked Safe"
@@ -361,7 +361,6 @@ fun IncidentReportScreen(
 
             Button(
                 onClick = {
-                    notesDraft = incidentNotes
                     showNotesScreen = true
                 },
                 modifier = Modifier
@@ -507,12 +506,16 @@ private fun IncidentRouteMap(
         )
 
         Marker(
-            state = MarkerState(position = coordinates.first()),
+            state = remember(coordinates.first()) {
+                MarkerState(position = coordinates.first())
+            },
             title = "Safe Zone Exit"
         )
 
         Marker(
-            state = MarkerState(position = coordinates.last()),
+            state = remember(coordinates.last()) {
+                MarkerState(position = coordinates.last())
+            },
             title = "Returned to Safe Zone",
             icon = BitmapDescriptorFactory.defaultMarker(
                 BitmapDescriptorFactory.HUE_GREEN
@@ -521,7 +524,9 @@ private fun IncidentRouteMap(
 
         farthestPoint?.let { point ->
             Marker(
-                state = MarkerState(position = point),
+                state = remember(point) {
+                    MarkerState(position = point)
+                },
                 title = "Farthest Recorded Location",
                 icon = rememberFarthestLocationStar()
             )

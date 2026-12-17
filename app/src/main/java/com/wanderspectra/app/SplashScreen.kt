@@ -15,11 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wanderspectra.app.ui.theme.BackgroundCream
+import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import com.wanderspectra.app.ui.theme.Salsa
 import com.wanderspectra.app.ui.theme.TanSongbird
 
@@ -27,14 +29,10 @@ import com.wanderspectra.app.ui.theme.TanSongbird
 @Composable
 fun SplashScreen() {
 
-    val backgroundCream = Color(0xFFEEE9D5)
-    val primaryBlue = Color(0xFF4681B2)
-    val emergencyRed = Color(0xFFC34A5B)
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundCream)
+            .background(BackgroundCream)
             .offset(y = (-25).dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -55,7 +53,7 @@ fun SplashScreen() {
         ) {
             Text(
                 text = "Wander",
-                color = emergencyRed,
+                color = EmergencyRed,
                 fontFamily = TanSongbird,
                 fontSize = 36.sp,
                 lineHeight = 36.sp,
@@ -64,7 +62,7 @@ fun SplashScreen() {
 
             Text(
                 text = "Spectra",
-                color = primaryBlue,
+                color = PrimaryBlue,
                 fontFamily = TanSongbird,
                 fontSize = 36.sp,
                 lineHeight = 36.sp,
@@ -81,7 +79,7 @@ fun SplashScreen() {
 
         Text(
             text = "Detect. Locate. Alert.",
-            color = emergencyRed,
+            color = EmergencyRed,
             fontFamily = Salsa,
             fontSize = 36.sp,
             textAlign = TextAlign.Center
