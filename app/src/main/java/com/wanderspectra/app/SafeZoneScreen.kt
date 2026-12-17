@@ -114,7 +114,12 @@ fun SafeZoneScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(4.dp),
+            .padding(
+                start = 4.dp,
+                top = 12.dp,
+                end = 4.dp,
+                bottom = 4.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
