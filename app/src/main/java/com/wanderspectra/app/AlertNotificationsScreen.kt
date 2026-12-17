@@ -479,7 +479,7 @@ fun AlertNotificationsContent() {
                 .fillMaxWidth(0.85f)
                 .height(48.dp)
                 .border(
-                    1.dp, SecondaryBlue, RoundedCornerShape(9.dp)
+                    1.dp, PrimaryBlue, RoundedCornerShape(9.dp)
                 ), shape = RoundedCornerShape(9.dp), colors = ButtonDefaults.buttonColors(
                 containerColor = ButtonBlue
             )

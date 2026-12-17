@@ -262,7 +262,7 @@ private fun HelpAboutCard(content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = CardCream),
-        border = BorderStroke(1.dp, SecondaryBlue)
+        border = BorderStroke(1.dp, PrimaryBlue)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

@@ -96,7 +96,7 @@ fun ElopementActiveContent(
                 color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = SecondaryRed, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {
@@ -202,7 +202,7 @@ fun ElopementActiveContent(
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp)
                     .border(
-                        width = 1.dp, color = SecondaryBlue, shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                     ),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -273,7 +273,7 @@ fun ElopementActiveContent(
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp)
                     .border(
-                        width = 1.dp, color = SecondaryBlue, shape = RoundedCornerShape(10.dp)
+                        width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(10.dp)
                     ),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(

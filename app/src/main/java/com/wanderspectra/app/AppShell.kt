@@ -296,7 +296,12 @@ fun AppShell(
                         .fillMaxSize()
                         .background(color = BackgroundCream, shape = RoundedCornerShape(12.dp))
                         .border(
-                            width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
+                            width = 1.dp,
+                            color = if (
+                                currentDestination == AppDestination.CHILD_MISSING ||
+                                currentDestination == AppDestination.ELOPEMENT_MODE
+                            ) SecondaryRed else PrimaryBlue,
+                            shape = RoundedCornerShape(12.dp)
                         )
                 ) {
                     Box(

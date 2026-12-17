@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
+import androidx.compose.ui.text.style.TextAlign
 
 
 @Composable
@@ -136,37 +137,66 @@ fun SafeZoneScreen(
                     text = "Safe Zones",
                     color = EmergencyRed,
                     fontFamily = TanSongbird,
-                    fontSize = 22.sp
+                    fontSize = 22.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(Modifier.height(24.dp))
 
-                Text(
-                    text = "No Safe Zone Created",
-                    color = PrimaryBlue,
-                    fontFamily = Salsa,
-                    fontSize = 20.sp
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    text = "Add a Safe Zone to begin monitoring.",
-                    color = PrimaryBlue
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                Button(
-                    onClick = onAddClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryBlue
-                    )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardCream,
+                    border = BorderStroke(1.dp, PrimaryBlue)
                 ) {
-                    Text("Add Safe Zone")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No Safe Zone Created",
+                            color = SecondaryBlue,
+                            fontFamily = Salsa,
+                            fontSize = 20.sp,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text(
+                            text = "Add a Safe Zone to begin monitoring.",
+                            color = PrimaryBlue,
+                            fontFamily = Salsa,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(Modifier.height(20.dp))
+
+                        Button(
+                            onClick = onAddClick,
+                            modifier = Modifier
+                                .fillMaxWidth(0.85f)
+                                .height(48.dp),
+                            shape = buttonShape,
+                            colors = blueButtonColors,
+                            border = blueButtonBorder
+                        ) {
+                            Text(
+                                text = "Add Safe Zone",
+                                fontFamily = Salsa,
+                                fontSize = 16.sp
+                            )
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
 
             } else {
                 safeZones.forEach { zone ->

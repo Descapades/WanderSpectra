@@ -47,7 +47,7 @@ fun ElopementConfirmationContent(
                 color = CardCream, shape = RoundedCornerShape(12.dp)
             )
             .border(
-                width = 1.dp, color = PrimaryBlue, shape = RoundedCornerShape(12.dp)
+                width = 1.dp, color = SecondaryRed, shape = RoundedCornerShape(12.dp)
             )
             .padding(20.dp)
     ) {

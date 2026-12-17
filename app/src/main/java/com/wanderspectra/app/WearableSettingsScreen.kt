@@ -780,7 +780,7 @@ private fun WearableConnectedScreen(
                     .align(Alignment.CenterHorizontally)
                     .height(48.dp),
                 shape = WearableButtonShape,
-                border = WearableButtonBorder,
+                border = BorderStroke(1.dp, SecondaryRed),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ButtonRed,
                     contentColor = SecondaryRed
