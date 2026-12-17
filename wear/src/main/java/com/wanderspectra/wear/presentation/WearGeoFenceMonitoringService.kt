@@ -34,6 +34,7 @@ class WearGeofenceMonitoringService : Service() {
         private const val STATUS_PATH = "/wanderspectra/status"
         private const val SAFEZONE_EXIT_PATH = "/wanderspectra/safezone/exit"
         private const val SAFEZONE_REENTRY_PATH = "/wanderspectra/safezone/reentry"
+        private const val INCIDENT_ROUTE_PATH = "/wanderspectra/incident/route"
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -42,6 +43,8 @@ class WearGeofenceMonitoringService : Service() {
     private var lastHandledExitTimestamp: Long? = null
     private var lastHandledReentryTimestamp: Long? = null
     private var isRouteTracking = false
+    private var wasCaregiverElopementActive = false
+    private var routeIncidentId: String? = null
     private var routeStartTimestamp: Long? = null
     private var lastRouteLocation: Location? = null
     private var routeDistanceMeters = 0.0
@@ -62,6 +65,16 @@ class WearGeofenceMonitoringService : Service() {
         override fun run() {
             if (!isMonitoring) return
 
+            val activeIncidentId =
+                WearSafetyStateRepository.activeCaregiverIncidentId
+
+            if (isRouteTracking &&
+                routeIncidentId != null &&
+                routeIncidentId == activeIncidentId &&
+                !WearSafetyStateRepository.isCaregiverElopementActive
+            ) {
+                finalizeCaregiverRoute()
+            }
             if (!locationRequestInProgress) {
                 locationRequestInProgress = true
 
@@ -91,6 +104,20 @@ class WearGeofenceMonitoringService : Service() {
                                 accuracyMeters = location.accuracy
                             )
                         }
+                        val caregiverElopementActive =
+                            WearSafetyStateRepository.isCaregiverElopementActive
+
+                        if (caregiverElopementActive && !wasCaregiverElopementActive) {
+                            startRouteTracking(
+                                latitude = location.latitude,
+                                longitude = location.longitude,
+                                timestamp = System.currentTimeMillis(),
+                                incidentId = WearSafetyStateRepository.activeCaregiverIncidentId
+                            )
+                        }
+
+                        wasCaregiverElopementActive = caregiverElopementActive
+
                         if (isRouteTracking &&
                             WearSafetyStateRepository.isElopementDetected.value
                         ) {
@@ -128,21 +155,12 @@ class WearGeofenceMonitoringService : Service() {
                             exitEvent.timestamp != lastHandledExitTimestamp
                         ) {
                             lastHandledExitTimestamp = exitEvent.timestamp
-                            isRouteTracking = true
-                            routeStartTimestamp = exitEvent.timestamp
-                            routeDistanceMeters = 0.0
 
-                            lastRouteLocation = Location("safe_zone_exit").apply {
-                                latitude = exitEvent.latitude
-                                longitude = exitEvent.longitude
-                                time = exitEvent.timestamp
-                            }
-
-                            routePoints.clear()
-
-                            lastRouteLocation?.let { startingPoint ->
-                                routePoints.add(Location(startingPoint))
-                            }
+                            startRouteTracking(
+                                latitude = exitEvent.latitude,
+                                longitude = exitEvent.longitude,
+                                timestamp = exitEvent.timestamp
+                            )
 
                             Log.i(
                                 TAG,
@@ -160,6 +178,10 @@ class WearGeofenceMonitoringService : Service() {
                             reentryEvent.timestamp != lastHandledReentryTimestamp
                         ) {
                             lastHandledReentryTimestamp = reentryEvent.timestamp
+
+                            if (caregiverElopementActive) {
+                                return@fetchLocation
+                            }
 
                             Log.i(
                                 TAG,
@@ -324,6 +346,31 @@ class WearGeofenceMonitoringService : Service() {
             }
     }
 
+    private fun startRouteTracking(
+        latitude: Double,
+        longitude: Double,
+        timestamp: Long,
+        incidentId: String? = null
+    ) {
+        if (isRouteTracking) return
+
+        isRouteTracking = true
+        routeIncidentId = incidentId
+        routeStartTimestamp = timestamp
+        routeDistanceMeters = 0.0
+
+        val startLocation = Location("route_start").apply {
+            this.latitude = latitude
+            this.longitude = longitude
+            time = timestamp
+        }
+
+        lastRouteLocation = startLocation
+
+        routePoints.clear()
+        routePoints.add(Location(startLocation))
+    }
+
     private fun buildRoutePayload(): JSONObject {
         return JSONObject().apply {
             put("startTimestamp", routeStartTimestamp)
@@ -343,6 +390,62 @@ class WearGeofenceMonitoringService : Service() {
 
             put("routePoints", pointsArray)
         }
+    }
+
+    private fun finalizeCaregiverRoute() {
+        val incidentId = routeIncidentId
+
+        if (!isRouteTracking || incidentId.isNullOrBlank()) {
+            return
+        }
+
+        isRouteTracking = false
+
+        Log.i(
+            TAG,
+            "Finalizing caregiver incident route: " +
+                    "points=${routePoints.size}, " +
+                    "distanceMeters=$routeDistanceMeters"
+        )
+
+        sendIncidentRoute(incidentId)
+    }
+
+    private fun sendIncidentRoute(incidentId: String) {
+        val caregiverNodeId = getCaregiverNodeId()
+
+        val childId = getSharedPreferences(
+            "wanderspectra_child",
+            Context.MODE_PRIVATE
+        ).getString("childId", null)
+
+        if (caregiverNodeId.isNullOrBlank() ||
+            childId.isNullOrBlank() ||
+            incidentId.isBlank()
+        ) {
+            Log.w(TAG, "Cannot send incident route: missing identifiers")
+            return
+        }
+
+        val payload = JSONObject().apply {
+            put("incidentId", incidentId)
+            put("childId", childId)
+            put("timestamp", System.currentTimeMillis())
+            put("routeData", buildRoutePayload())
+        }
+
+        Wearable.getMessageClient(this)
+            .sendMessage(
+                caregiverNodeId,
+                INCIDENT_ROUTE_PATH,
+                payload.toString().toByteArray(Charsets.UTF_8)
+            )
+            .addOnSuccessListener {
+                Log.i(TAG, "Incident route message sent")
+            }
+            .addOnFailureListener { exception ->
+                Log.e(TAG, "Failed to send incident route", exception)
+            }
     }
 
     private fun sendSafeZoneReentryEvent(reentryEvent: SafeZoneReentryEvent) {

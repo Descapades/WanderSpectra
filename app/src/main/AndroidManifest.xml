@@ -80,6 +80,10 @@
                     android:scheme="wear" />
                 <data
                     android:host="*"
+                    android:path="/wanderspectra/incident/route"
+                    android:scheme="wear" />
+                <data
+                    android:host="*"
                     android:path="/wanderspectra/status"
                     android:scheme="wear" />
                 <data

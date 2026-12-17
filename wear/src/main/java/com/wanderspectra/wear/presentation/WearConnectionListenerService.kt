@@ -301,8 +301,29 @@ class WearConnectionListenerService : WearableListenerService() {
 
                 when (payload) {
                     "true" -> WearSafetyStateRepository.setElopementDetected(this, true)
+
                     "false" -> WearSafetyStateRepository.setElopementDetected(this, false)
-                    else -> Log.w(TAG, "Invalid elopement command: $payload")
+
+                    else -> {
+                        try {
+                            val command = JSONObject(payload)
+                            val incidentId = command.getString("incidentId")
+                            val isElopement = command.getBoolean("isElopement")
+
+                            if (incidentId.isBlank()) {
+                                Log.w(TAG, "Elopement command missing incident ID")
+                                return
+                            }
+
+                            WearSafetyStateRepository.setElopementDetected(
+                                context = this,
+                                detected = isElopement,
+                                incidentId = incidentId
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Invalid elopement command", e)
+                        }
+                    }
                 }
             }
 

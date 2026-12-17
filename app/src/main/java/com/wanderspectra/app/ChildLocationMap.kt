@@ -36,6 +36,8 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
+import com.wanderspectra.app.ui.theme.EmergencyRed
+import com.wanderspectra.app.ui.theme.PrimaryBlue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -161,7 +163,7 @@ fun ChildLocationMap(
                                     })
                             }
 
-                            if (result.connected && wearable?.connected == false) {
+                            if (result.connected && !wearable.connected) {
                                 wearableRepository.updateWearableConnection(
                                     childId = child.childId,
                                     connected = true,
@@ -192,28 +194,28 @@ fun ChildLocationMap(
 
                                 if (currentBattery <= 20) {
                                     if (CaregiverNotificationPreferences.isLowBatteryAlertEnabled(
-                                                context
-                                            ) && !CaregiverNotificationPreferences.hasLowBatteryNotificationBeenSent(
-                                                context, child.childId
-                                            )
+                                            context
+                                        ) && !CaregiverNotificationPreferences.hasLowBatteryNotificationBeenSent(
+                                            context, child.childId
+                                        )
                                     ) {
                                         val notificationSent =
                                             CaregiverNotificationManager.sendCaregiverNotification(
-                                                    context = context,
-                                                    title = "Wearable Low Battery",
-                                                    message = "${child.fullName}'s wearable battery is at $currentBattery%. Please charge the device."
-                                                )
+                                                context = context,
+                                                title = "Wearable Low Battery",
+                                                message = "${child.fullName}'s wearable battery is at $currentBattery%. Please charge the device."
+                                            )
 
                                         if (notificationSent) {
                                             CaregiverNotificationPreferences.setLowBatteryNotificationSent(
-                                                    context, child.childId, true
-                                                )
+                                                context, child.childId, true
+                                            )
                                         }
                                     }
                                 } else {
                                     CaregiverNotificationPreferences.setLowBatteryNotificationSent(
-                                            context, child.childId, false
-                                        )
+                                        context, child.childId, false
+                                    )
                                 }
                             }
 
@@ -360,9 +362,7 @@ fun ChildLocationMap(
                 Marker(
                     state = markerState,
                     title = "Child's Last Known Location",
-                    icon = BitmapDescriptorFactory.defaultMarker(
-                        BitmapDescriptorFactory.HUE_RED
-                    )
+                    icon = rememberMapPin(EmergencyRed)
                 )
             }
 
@@ -381,9 +381,7 @@ fun ChildLocationMap(
                         state = markerState,
                         title = "Reported Sighting (Unverified)",
                         snippet = "Direction: ${sighting.direction}",
-                        icon = BitmapDescriptorFactory.defaultMarker(
-                            BitmapDescriptorFactory.HUE_AZURE
-                        )
+                        icon = rememberMapPin(PrimaryBlue)
                     )
                 }
             }

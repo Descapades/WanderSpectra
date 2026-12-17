@@ -200,7 +200,7 @@ fun CommunityContent(
         val alert = selectedAlert!!
         if (showingEmergencyProfile) {
 
-            LaunchedEffect(alert.id, showingEmergencyProfile) {
+            LaunchedEffect(alert.id) {
                 profileLoading = true
                 profileError = null
                 emergencyProfile = null

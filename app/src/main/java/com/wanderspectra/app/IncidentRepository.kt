@@ -73,6 +73,87 @@ class IncidentRepository(
         }
     }
 
+    private fun calculateDisplacementMeters(
+        startLatitude: Double?,
+        startLongitude: Double?,
+        endLatitude: Double,
+        endLongitude: Double
+    ): Double? {
+        if (
+            startLatitude == null ||
+            startLongitude == null ||
+            !startLatitude.isFinite() ||
+            !startLongitude.isFinite() ||
+            !endLatitude.isFinite() ||
+            !endLongitude.isFinite() ||
+            startLatitude !in -90.0..90.0 ||
+            startLongitude !in -180.0..180.0 ||
+            endLatitude !in -90.0..90.0 ||
+            endLongitude !in -180.0..180.0 ||
+            (startLatitude == 0.0 && startLongitude == 0.0) ||
+            (endLatitude == 0.0 && endLongitude == 0.0)
+        ) {
+            return null
+        }
+
+        val results = FloatArray(1)
+
+        Location.distanceBetween(
+            startLatitude,
+            startLongitude,
+            endLatitude,
+            endLongitude,
+            results
+        )
+
+        return results[0].toDouble()
+    }
+
+    private fun calculateRouteDistanceMeters(
+        routePoints: List<Map<String, Any>>
+    ): Double? {
+        if (routePoints.size < 2) return null
+
+        var distanceTraveledMeters = 0.0
+
+        for (i in 1 until routePoints.size) {
+            val previous = routePoints[i - 1]
+            val current = routePoints[i]
+
+            val results = FloatArray(1)
+
+            Location.distanceBetween(
+                previous["latitude"] as Double,
+                previous["longitude"] as Double,
+                current["latitude"] as Double,
+                current["longitude"] as Double,
+                results
+            )
+
+            distanceTraveledMeters += results[0].toDouble()
+        }
+
+        return distanceTraveledMeters
+    }
+
+    private fun filterIncidentRoutePoints(
+        routePoints: List<Map<String, Any>>,
+        startTimestamp: Long,
+        endTimestamp: Long
+    ): List<Map<String, Any>> {
+        return routePoints.filter { point ->
+            val timestamp = point["timestamp"] as? Long
+
+            timestamp != null &&
+                    timestamp >= startTimestamp &&
+                    timestamp <= endTimestamp
+        }.sortedBy { point ->
+            point["timestamp"] as Long
+        }.distinctBy { point ->
+            point["timestamp"]
+        }
+    }
+
     fun closeSafeZoneExitOnReentry(
         caregiverId: String,
         childId: String,
@@ -142,101 +223,24 @@ class IncidentRepository(
                             (current.get("startTime") as? Number)?.toLong()
                                 ?: reentryTimestamp
 
-                        val incidentRoutePoints = routePoints.filter { point ->
-                            val pointTimestamp = point["timestamp"] as? Long
+                        val filteredRoutePoints = filterIncidentRoutePoints(
+                            routePoints = routePoints,
+                            startTimestamp = incidentStartTime,
+                            endTimestamp = reentryTimestamp
+                        )
 
-                            pointTimestamp != null &&
-                                    pointTimestamp >= incidentStartTime &&
-                                    pointTimestamp <= reentryTimestamp
-                        }.sortedBy { point ->
-                            point["timestamp"] as Long
-                        }
-
-                        val filteredRoutePoints = mutableListOf<Map<String, Any>>()
-
-                        for (point in incidentRoutePoints) {
-                            if (filteredRoutePoints.isEmpty()) {
-                                filteredRoutePoints.add(point)
-                                continue
-                            }
-
-                            val previous = filteredRoutePoints.last()
-
-                            val previousLatitude = previous["latitude"] as Double
-                            val previousLongitude = previous["longitude"] as Double
-                            val currentLatitude = point["latitude"] as Double
-                            val currentLongitude = point["longitude"] as Double
-
-                            val previousTimestamp = previous["timestamp"] as Long
-                            val currentTimestamp = point["timestamp"] as Long
-
-                            val elapsedSeconds =
-                                (currentTimestamp - previousTimestamp) / 1000.0
-
-                            if (elapsedSeconds <= 0.0) continue
-
-                            val results = FloatArray(1)
-
-                            Location.distanceBetween(
-                                previousLatitude,
-                                previousLongitude,
-                                currentLatitude,
-                                currentLongitude,
-                                results
-                            )
-
-                            val speedMetersPerSecond = results[0] / elapsedSeconds
-
-                            if (speedMetersPerSecond <= 3.0) {
-                                filteredRoutePoints.add(point)
-                            }
-                        }
-
-                        var distanceTraveledMeters = 0.0
-
-                        for (i in 1 until filteredRoutePoints.size) {
-                            val previous = filteredRoutePoints[i - 1]
-                            val current = filteredRoutePoints[i]
-
-                            val results = FloatArray(1)
-
-                            Location.distanceBetween(
-                                previous["latitude"] as Double,
-                                previous["longitude"] as Double,
-                                current["latitude"] as Double,
-                                current["longitude"] as Double,
-                                results
-                            )
-
-                            distanceTraveledMeters += results[0].toDouble()
-                        }
+                        val distanceTraveledMeters =
+                            calculateRouteDistanceMeters(filteredRoutePoints)
 
                         val startLatitude = current.getDouble("lastKnownLat")
                         val startLongitude = current.getDouble("lastKnownLng")
 
-                        val distanceMeters = if (
-                            startLatitude != null &&
-                            startLongitude != null &&
-                            startLatitude.isFinite() &&
-                            startLongitude.isFinite() &&
-                            startLatitude in -90.0..90.0 &&
-                            startLongitude in -180.0..180.0 &&
-                            !(startLatitude == 0.0 && startLongitude == 0.0)
-                        ) {
-                            val results = FloatArray(1)
-
-                            Location.distanceBetween(
-                                startLatitude,
-                                startLongitude,
-                                reentryLatitude,
-                                reentryLongitude,
-                                results
-                            )
-
-                            results[0].toDouble()
-                        } else {
-                            null
-                        }
+                        val distanceMeters = calculateDisplacementMeters(
+                            startLatitude = startLatitude,
+                            startLongitude = startLongitude,
+                            endLatitude = reentryLatitude,
+                            endLongitude = reentryLongitude
+                        )
                         transaction.update(
                             incidentRef,
                             mapOf(
@@ -247,9 +251,7 @@ class IncidentRepository(
                                 "endLongitude" to reentryLongitude,
                                 "displacementMeters" to distanceMeters,
                                 "routePoints" to filteredRoutePoints,
-                                "distanceTraveledMeters" to if (
-                                    filteredRoutePoints.size >= 2
-                                ) distanceTraveledMeters else null
+                                "distanceTraveledMeters" to distanceTraveledMeters
                             )
                         )
                     }
@@ -274,6 +276,7 @@ class IncidentRepository(
 
     fun closeIncident(
         incidentId: String,
+        routePoints: List<Map<String, Any>> = emptyList(),
         onDone: (Boolean, String) -> Unit
     ) {
         val caregiverId = auth.currentUser?.uid
@@ -298,20 +301,164 @@ class IncidentRepository(
                 throw IllegalStateException("Incident is already resolved")
             }
 
-            transaction.update(
-                incidentRef,
-                mapOf(
-                    "status" to "closed",
-                    "endTime" to System.currentTimeMillis(),
-                    "resolutionType" to "CAREGIVER_CONFIRMED_SAFE"
-                )
+            val endTimestamp = System.currentTimeMillis()
+
+            val incidentStartTime = when (val value = incident.get("startTime")) {
+                is Number -> value.toLong()
+                is Timestamp -> value.toDate().time
+                else -> endTimestamp
+            }
+
+            val filteredRoutePoints = filterIncidentRoutePoints(
+                routePoints = routePoints,
+                startTimestamp = incidentStartTime,
+                endTimestamp = endTimestamp
             )
+
+            val distanceTraveledMeters =
+                calculateRouteDistanceMeters(filteredRoutePoints)
+
+            val finalRoutePoint = filteredRoutePoints.lastOrNull()
+
+            val endLatitude = finalRoutePoint?.get("latitude") as? Double
+            val endLongitude = finalRoutePoint?.get("longitude") as? Double
+
+            val startLatitude = incident.getDouble("lastKnownLatitude")
+                ?: incident.getDouble("lastKnownLat")
+
+            val startLongitude = incident.getDouble("lastKnownLongitude")
+                ?: incident.getDouble("lastKnownLng")
+
+            val displacementMeters = if (
+                endLatitude != null && endLongitude != null
+            ) {
+                calculateDisplacementMeters(
+                    startLatitude = startLatitude,
+                    startLongitude = startLongitude,
+                    endLatitude = endLatitude,
+                    endLongitude = endLongitude
+                )
+            } else {
+                null
+            }
+
+            val updates = mutableMapOf<String, Any?>(
+                "status" to "closed",
+                "endTime" to endTimestamp,
+                "resolutionType" to "CAREGIVER_CONFIRMED_SAFE"
+            )
+
+            if (filteredRoutePoints.isNotEmpty()) {
+                updates["routePoints"] = filteredRoutePoints
+                updates["distanceTraveledMeters"] = distanceTraveledMeters
+                updates["endLatitude"] = endLatitude
+                updates["endLongitude"] = endLongitude
+                updates["displacementMeters"] = displacementMeters
+            }
+
+            transaction.update(incidentRef, updates)
 
             null
         }.addOnSuccessListener {
             onDone(true, "Child marked safe")
         }.addOnFailureListener { exception ->
             onDone(false, exception.message ?: "Unable to close incident")
+        }
+    }
+
+    fun saveIncidentRoute(
+        incidentId: String,
+        caregiverId: String,
+        childId: String,
+        routePoints: List<Map<String, Any>>,
+        onDone: (Boolean, String) -> Unit
+    ) {
+        if (
+            incidentId.isBlank() ||
+            incidentId.contains("/") ||
+            childId.isBlank() ||
+            caregiverId.isBlank() ||
+            auth.currentUser?.uid != caregiverId ||
+            routePoints.isEmpty()
+        ) {
+            onDone(false, "Invalid incident route request")
+            return
+        }
+
+        val incidentRef = db.collection("incidents").document(incidentId)
+
+        db.runTransaction { transaction ->
+            val incident = transaction.get(incidentRef)
+
+            if (
+                !incident.exists() ||
+                incident.getString("caregiverId") != caregiverId ||
+                incident.getString("childId") != childId ||
+                incident.getString("status") != "closed" ||
+                incident.getString("resolutionType") != "CAREGIVER_CONFIRMED_SAFE"
+            ) {
+                throw IllegalStateException("Invalid incident or access denied")
+            }
+
+            val startTimestamp = when (val value = incident.get("startTime")) {
+                is Number -> value.toLong()
+                is Timestamp -> value.toDate().time
+                else -> throw IllegalStateException("Missing incident start time")
+            }
+
+            val endTimestamp = when (val value = incident.get("endTime")) {
+                is Number -> value.toLong()
+                is Timestamp -> value.toDate().time
+                else -> throw IllegalStateException("Missing incident end time")
+            }
+
+            val filteredRoutePoints = filterIncidentRoutePoints(
+                routePoints = routePoints,
+                startTimestamp = startTimestamp,
+                endTimestamp = endTimestamp
+            )
+
+            if (filteredRoutePoints.isEmpty()) {
+                throw IllegalStateException("No GPS points within incident duration")
+            }
+
+            val distanceTraveledMeters =
+                calculateRouteDistanceMeters(filteredRoutePoints)
+
+            val finalRoutePoint = filteredRoutePoints.last()
+
+            val endLatitude = finalRoutePoint["latitude"] as Double
+            val endLongitude = finalRoutePoint["longitude"] as Double
+
+            val startLatitude = incident.getDouble("lastKnownLatitude")
+                ?: incident.getDouble("lastKnownLat")
+
+            val startLongitude = incident.getDouble("lastKnownLongitude")
+                ?: incident.getDouble("lastKnownLng")
+
+            val displacementMeters = calculateDisplacementMeters(
+                startLatitude = startLatitude,
+                startLongitude = startLongitude,
+                endLatitude = endLatitude,
+                endLongitude = endLongitude
+            )
+
+            transaction.update(
+                incidentRef,
+                mapOf(
+                    "routePoints" to filteredRoutePoints,
+                    "distanceTraveledMeters" to distanceTraveledMeters,
+                    "endLatitude" to endLatitude,
+                    "endLongitude" to endLongitude,
+                    "displacementMeters" to displacementMeters
+                )
+            )
+
+            null
+        }.addOnSuccessListener {
+            onDone(true, "Incident GPS route saved")
+        }.addOnFailureListener { exception ->
+            onDone(false, exception.message ?: "Failed to save incident route")
         }
     }
 

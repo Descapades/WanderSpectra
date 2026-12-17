@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
+
 
 @Composable
 fun IncidentReportScreen(
@@ -501,7 +503,7 @@ private fun IncidentRouteMap(
     ) {
         Polyline(
             points = coordinates,
-            color = Color.Blue,
+            color = PrimaryBlue,
             width = 8f
         )
 
@@ -509,17 +511,16 @@ private fun IncidentRouteMap(
             state = remember(coordinates.first()) {
                 MarkerState(position = coordinates.first())
             },
-            title = "Safe Zone Exit"
+            title = "Incident Start",
+            icon = rememberMapPin(EmergencyRed)
         )
 
         Marker(
             state = remember(coordinates.last()) {
                 MarkerState(position = coordinates.last())
             },
-            title = "Returned to Safe Zone",
-            icon = BitmapDescriptorFactory.defaultMarker(
-                BitmapDescriptorFactory.HUE_GREEN
-            )
+            title = "Incident End",
+            icon = rememberMapPin(PrimaryBlue)
         )
 
         farthestPoint?.let { point ->
@@ -528,7 +529,9 @@ private fun IncidentRouteMap(
                     MarkerState(position = point)
                 },
                 title = "Farthest Recorded Location",
-                icon = rememberFarthestLocationStar()
+                icon = rememberFarthestLocationStar(),
+                anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                zIndex = 1f
             )
         }
     }
@@ -549,7 +552,7 @@ private fun rememberFarthestLocationStar(): BitmapDescriptor {
         val canvas = Canvas(bitmap)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(204, 67, 87)
+            color = Color(0xFFFED056).toArgb()
             style = Paint.Style.FILL
         }
 
@@ -573,6 +576,13 @@ private fun rememberFarthestLocationStar(): BitmapDescriptor {
         }
 
         path.close()
+        canvas.drawPath(path, paint)
+
+        paint.color = Color(0xFF1C4B76).toArgb()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f
+        paint.strokeJoin = Paint.Join.ROUND
+
         canvas.drawPath(path, paint)
 
         BitmapDescriptorFactory.fromBitmap(bitmap)

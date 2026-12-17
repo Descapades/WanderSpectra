@@ -12,6 +12,7 @@ class SafeZoneExitListenerService : WearableListenerService() {
         private const val TAG = "SafeZoneExitListener"
         private const val SAFE_ZONE_EXIT_PATH = "/wanderspectra/safezone/exit"
         private const val SAFE_ZONE_REENTRY_PATH = "/wanderspectra/safezone/reentry"
+        private const val INCIDENT_ROUTE_PATH = "/wanderspectra/incident/route"
         private const val LOW_BATTERY_PATH = "/wanderspectra/battery/low"
         private const val BATTERY_STATUS_PATH = "/wanderspectra/battery/status"
         private const val WEARABLE_STATUS_PATH = "/wanderspectra/status"
@@ -271,13 +272,22 @@ class SafeZoneExitListenerService : WearableListenerService() {
 
             return
         }
+
         if (messageEvent.path != SAFE_ZONE_EXIT_PATH &&
-            messageEvent.path != SAFE_ZONE_REENTRY_PATH
+            messageEvent.path != SAFE_ZONE_REENTRY_PATH &&
+            messageEvent.path != INCIDENT_ROUTE_PATH
         ) return
+
         if (!PrivacyPreferences.isChildLocationEnabled(applicationContext)) {
-            Log.d(TAG, "Safe Zone event ignored: child location sharing disabled")
+            Log.d(TAG, "Location event ignored: child location sharing disabled")
             return
         }
+
+        if (messageEvent.path == INCIDENT_ROUTE_PATH) {
+            handleIncidentRoute(messageEvent)
+            return
+        }
+
         if (messageEvent.path == SAFE_ZONE_REENTRY_PATH) {
             handleSafeZoneReentry(messageEvent)
             return
@@ -447,6 +457,126 @@ class SafeZoneExitListenerService : WearableListenerService() {
                 (now - MAX_EVENT_AGE_MS)..(now + MAX_FUTURE_OFFSET_MS)
     }
 
+    private fun parseRoutePoints(
+        routeData: JSONObject?,
+        endTimestamp: Long
+    ): List<Map<String, Any>> {
+        val routePoints = routeData?.optJSONArray("routePoints")
+            ?: return emptyList()
+
+        val validRoutePoints = mutableListOf<Map<String, Any>>()
+
+        if (routePoints.length() > MAX_ROUTE_POINTS) {
+            Log.w(TAG, "Route exceeds maximum supported point count")
+            return emptyList()
+        }
+
+        for (i in 0 until routePoints.length()) {
+            val point = routePoints.optJSONObject(i) ?: continue
+
+            val latitude = point.optDouble("latitude", Double.NaN)
+            val longitude = point.optDouble("longitude", Double.NaN)
+            val timestamp = point.optLong("timestamp", -1L)
+
+            if (
+                areCoordinatesValid(latitude, longitude) &&
+                timestamp > 0L &&
+                timestamp <= endTimestamp
+            ) {
+                validRoutePoints.add(
+                    mapOf(
+                        "latitude" to latitude,
+                        "longitude" to longitude,
+                        "timestamp" to timestamp
+                    )
+                )
+            }
+        }
+
+        return validRoutePoints
+    }
+
+    private fun handleIncidentRoute(messageEvent: MessageEvent) {
+        try {
+            val payload = JSONObject(
+                String(messageEvent.data, Charsets.UTF_8)
+            )
+
+            val incidentId = payload.getString("incidentId")
+            val childId = payload.getString("childId")
+            val timestamp = payload.getLong("timestamp")
+
+            if (
+                incidentId.isBlank() ||
+                incidentId.contains("/") ||
+                childId.isBlank() ||
+                timestamp <= 0L ||
+                timestamp > System.currentTimeMillis() + MAX_FUTURE_OFFSET_MS
+            ) {
+                Log.w(TAG, "Incident route rejected: invalid message data")
+                return
+            }
+
+            val validRoutePoints = parseRoutePoints(
+                routeData = payload.optJSONObject("routeData"),
+                endTimestamp = timestamp
+            )
+
+            if (validRoutePoints.isEmpty()) {
+                Log.w(TAG, "Incident route contains no valid GPS points")
+                return
+            }
+
+            val caregiverId = FirebaseAuth.getInstance().currentUser?.uid
+
+            if (caregiverId == null) {
+                Log.w(TAG, "Incident route rejected: no authenticated caregiver")
+                return
+            }
+
+            WearableRepository(applicationContext).getWearable(
+                childId = childId,
+                onSuccess = wearableCallback@{ wearable ->
+
+                    if (!isRegisteredWearable(
+                            wearable?.deviceId,
+                            messageEvent.sourceNodeId
+                        )
+                    ) {
+                        Log.w(TAG, "Incident route rejected: unrecognized wearable")
+                        return@wearableCallback
+                    }
+
+                    if (
+                        FirebaseAuth.getInstance().currentUser?.uid != caregiverId ||
+                        !PrivacyPreferences.isChildLocationEnabled(applicationContext)
+                    ) {
+                        return@wearableCallback
+                    }
+
+                    IncidentRepository().saveIncidentRoute(
+                        incidentId = incidentId,
+                        caregiverId = caregiverId,
+                        childId = childId,
+                        routePoints = validRoutePoints
+                    ) { success, message ->
+                        if (success) {
+                            Log.i(TAG, "Incident route saved: $message")
+                        } else {
+                            Log.e(TAG, "Incident route save failed: $message")
+                        }
+                    }
+                },
+                onFailure = { exception ->
+                    Log.e(TAG, "Failed to validate incident route wearable", exception)
+                }
+            )
+
+        } catch (exception: Exception) {
+            Log.e(TAG, "Invalid incident route message", exception)
+        }
+    }
+
     private fun handleSafeZoneReentry(messageEvent: MessageEvent) {
         try {
             val payload = JSONObject(
@@ -459,33 +589,10 @@ class SafeZoneExitListenerService : WearableListenerService() {
             val longitude = payload.getDouble("longitude")
             val timestamp = payload.getLong("timestamp")
             val routeData = payload.optJSONObject("routeData")
-            val routePoints = routeData?.optJSONArray("routePoints")
-
-            val validRoutePoints = mutableListOf<Map<String, Any>>()
-
-            if (routePoints != null && routePoints.length() <= MAX_ROUTE_POINTS) {
-                for (i in 0 until routePoints.length()) {
-                    val point = routePoints.optJSONObject(i) ?: continue
-
-                    val pointLatitude = point.optDouble("latitude", Double.NaN)
-                    val pointLongitude = point.optDouble("longitude", Double.NaN)
-                    val pointTimestamp = point.optLong("timestamp", -1L)
-
-                    if (
-                        areCoordinatesValid(pointLatitude, pointLongitude) &&
-                        pointTimestamp > 0L &&
-                        pointTimestamp <= timestamp
-                    ) {
-                        validRoutePoints.add(
-                            mapOf(
-                                "latitude" to pointLatitude,
-                                "longitude" to pointLongitude,
-                                "timestamp" to pointTimestamp
-                            )
-                        )
-                    }
-                }
-            }
+            val validRoutePoints = parseRoutePoints(
+                routeData = routeData,
+                endTimestamp = timestamp
+            )
 
             if (
                 childId.isBlank() ||

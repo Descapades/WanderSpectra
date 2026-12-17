@@ -170,7 +170,8 @@ fun SightingReportScreen(
                 selectedLocation?.let {
                     Marker(
                         state = MarkerState(position = it),
-                        title = "Sighting Location"
+                        title = "Sighting Location",
+                        icon = rememberMapPin(PrimaryBlue)
                     )
                 }
             }

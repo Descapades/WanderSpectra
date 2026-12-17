@@ -43,7 +43,7 @@ object CommunityAlertLocationUtils {
         val thirtyMinutesMillis = 30 * 60 * 1000L
         val locationAge = System.currentTimeMillis() - lastUpdated.toDate().time
 
-        if (locationAge < 0 || locationAge > thirtyMinutesMillis) {
+        if (locationAge !in 0L..thirtyMinutesMillis) {
             return false
         }
 

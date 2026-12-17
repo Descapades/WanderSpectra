@@ -8,12 +8,12 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import org.json.JSONObject
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class WearableLocationResult(
     val connected: Boolean,
@@ -579,9 +579,17 @@ object WearConnectionManager {
         context: Context,
         nodeId: String,
         isElopement: Boolean,
+        incidentId: String? = null,
         onResult: (Boolean) -> Unit
     ) {
-        val payload = isElopement.toString().toByteArray(Charsets.UTF_8)
+        val payload = if (!incidentId.isNullOrBlank()) {
+            JSONObject().apply {
+                put("incidentId", incidentId)
+                put("isElopement", isElopement)
+            }.toString().toByteArray(Charsets.UTF_8)
+        } else {
+            isElopement.toString().toByteArray(Charsets.UTF_8)
+        }
 
         Wearable.getMessageClient(context)
             .sendMessage(

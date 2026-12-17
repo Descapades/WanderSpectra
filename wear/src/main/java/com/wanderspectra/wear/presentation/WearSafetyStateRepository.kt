@@ -43,6 +43,15 @@ object WearSafetyStateRepository {
 
     private const val PREFS_NAME = "wear_safety_state"
     private const val KEY_CAREGIVER_ELOPEMENT = "caregiver_elopement_active"
+    private const val KEY_CAREGIVER_INCIDENT_ID = "caregiver_incident_id"
+
+    val isCaregiverElopementActive: Boolean
+        get() = caregiverElopementActive
+
+    private var caregiverIncidentId: String? = null
+
+    val activeCaregiverIncidentId: String?
+        get() = caregiverIncidentId
 
     private var caregiverElopementActive = false
     private var geofenceElopementDetected = false
@@ -55,8 +64,13 @@ object WearSafetyStateRepository {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun restoreCaregiverElopementState(context: Context) {
-        caregiverElopementActive = getSafetyPreferences(context)
+        val preferences = getSafetyPreferences(context)
+
+        caregiverElopementActive = preferences
             .getBoolean(KEY_CAREGIVER_ELOPEMENT, false)
+
+        caregiverIncidentId = preferences
+            .getString(KEY_CAREGIVER_INCIDENT_ID, null)
 
         updateElopementState()
     }
@@ -84,12 +98,28 @@ object WearSafetyStateRepository {
     val safeZoneReentryEvent: StateFlow<SafeZoneReentryEvent?> =
         _safeZoneReentryEvent.asStateFlow()
 
-    fun setElopementDetected(context: Context, detected: Boolean) {
+    fun setElopementDetected(
+        context: Context,
+        detected: Boolean,
+        incidentId: String? = null
+    ) {
+        if (!detected &&
+            incidentId != null &&
+            incidentId != caregiverIncidentId
+        ) {
+            return
+        }
+
+        if (detected) {
+            caregiverIncidentId = incidentId
+        }
+
         caregiverElopementActive = detected
 
         getSafetyPreferences(context)
             .edit()
             .putBoolean(KEY_CAREGIVER_ELOPEMENT, detected)
+            .putString(KEY_CAREGIVER_INCIDENT_ID, caregiverIncidentId)
             .apply()
 
         updateElopementState()

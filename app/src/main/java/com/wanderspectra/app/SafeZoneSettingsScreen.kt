@@ -554,7 +554,7 @@ fun SafeZoneMap(
                 radius = radiusFeet * 0.3048,
                 strokeColor = PrimaryBlue,
                 strokeWidth = 3f,
-                fillColor = Color(0x334681B2)
+                fillColor = Color(0x334681B2).copy(alpha = 0.30f)
             )
         }
     }

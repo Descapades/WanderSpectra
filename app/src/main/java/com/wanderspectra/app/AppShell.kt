@@ -547,7 +547,8 @@ fun AppShell(
                                                             WearConnectionManager.sendElopementToWearable(
                                                                 context = context,
                                                                 nodeId = node.id,
-                                                                isElopement = true
+                                                                isElopement = true,
+                                                                incidentId = id
                                                             ) { success ->
                                                                 if (success) {
                                                                     WearConnectionManager.openWatchApp(
@@ -788,7 +789,8 @@ fun AppShell(
                                                         WearConnectionManager.sendElopementToWearable(
                                                             context = context,
                                                             nodeId = node.id,
-                                                            isElopement = false
+                                                            isElopement = false,
+                                                            incidentId = id
                                                         ) { success ->
                                                             if (!success) {
                                                                 android.util.Log.w(
