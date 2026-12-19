@@ -415,6 +415,10 @@ fun SafeZoneSettingsContent(
                 if (!alwaysOn && selectedDays.isEmpty()) {
                     return@Button
                 }
+                if (childMonitoring.values.none { it }) {
+                    status = "Select at least one child to monitor"
+                    return@Button
+                }
                 val lat = latText.toDoubleOrNull()
                 val lng = lngText.toDoubleOrNull()
                 if (lat == null || lng == null) {
@@ -463,6 +467,28 @@ fun SafeZoneSettingsContent(
 
                         if (success) {
                             val zoneToSend = savedZone ?: zone
+
+                            // Refresh local fields so the map updates immediately
+                            latText = zoneToSend.lat.toString()
+                            lngText = zoneToSend.lng.toString()
+                            radiusText = zoneToSend.radius.toString()
+                            addressText = "Updating address..."
+
+                            scope.launch {
+                                val address = withContext(Dispatchers.IO) {
+                                    try {
+                                        val geocoder = Geocoder(context, Locale.getDefault())
+                                        @Suppress("DEPRECATION")
+                                        geocoder.getFromLocation(zoneToSend.lat, zoneToSend.lng, 1)
+                                            ?.firstOrNull()
+                                            ?.getAddressLine(0)
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+                                }
+                                addressText = address ?: ""
+                            }
+
                             onSaveSuccess()
 
                             WearConnectionManager.getAvailableWearables(context) { nodes ->

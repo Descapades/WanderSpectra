@@ -75,31 +75,49 @@ fun IncidentHistoryContent(
             }
         }
 
-        if (incidents.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            1.dp,
-                            PrimaryBlue,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .padding(16.dp)
-                ) {
+        item {
+            var selectedTab by remember { mutableStateOf("Open") }
+            val openIncidents = incidents.filter { it.status.lowercase() in listOf("open", "active") }
+            val closedIncidents = incidents.filter { it.status.lowercase() in listOf("closed", "resolved", "safe") }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                TextButton(onClick = { selectedTab = "Open" }) {
                     Text(
-                        text = "No recorded incidents available for this child.",
-                        color = PrimaryBlue,
+                        "Open (${openIncidents.size})",
+                        color = if (selectedTab == "Open") EmergencyRed else PrimaryBlue,
+                        fontFamily = Salsa,
+                        fontSize = 16.sp
+                    )
+                }
+                TextButton(onClick = { selectedTab = "Closed" }) {
+                    Text(
+                        "Closed (${closedIncidents.size})",
+                        color = if (selectedTab == "Closed") EmergencyRed else PrimaryBlue,
+                        fontFamily = Salsa,
                         fontSize = 16.sp
                     )
                 }
             }
-        } else {
-            items(incidents) { incident ->
-                IncidentHistoryCard(
-                    incident = incident,
-                    onViewReport = onViewReport
+
+            val listToShow = if (selectedTab == "Open") openIncidents else closedIncidents
+
+            if (listToShow.isEmpty()) {
+                Text(
+                    text = if (selectedTab == "Open") "No open incidents" else "No closed incidents",
+                    color = PrimaryBlue,
+                    fontFamily = Salsa,
+                    modifier = Modifier.padding(16.dp)
                 )
+            } else {
+                listToShow.forEach { incident ->
+                    IncidentHistoryCard(
+                        incident = incident,
+                        onViewReport = onViewReport
+                    )
+                }
             }
         }
     }
@@ -196,7 +214,7 @@ private fun IncidentHistoryCard(
             )
             .border(
                 1.dp,
-                PrimaryBlue,
+                if (incident.status.lowercase() in listOf("open", "active")) EmergencyRed else PrimaryBlue,
                 RoundedCornerShape(8.dp)
             )
             .padding(
