@@ -228,9 +228,8 @@ fun SafeZoneScreen(
                                         .forEach { child ->
                                         val settings = childMonitoring[child.childId]
 
-                                        val isEnabled =
-                                            settings?.monitoringEnabled == true &&
-                                                    settings.activeSafeZoneId == zone.id
+                                            val isEnabled = scheduleStatus(zone) == "Active now" &&
+                                                    (settings?.monitoringEnabled != false)
 
                                         val childName = child.preferredName.ifBlank {
                                             child.fullName

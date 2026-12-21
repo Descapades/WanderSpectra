@@ -206,7 +206,18 @@ class SafeZoneRepository(
                             ?.toMap()
                             ?: emptyMap(),
                         radius = doc.getLong("radius")?.toInt() ?: 500,
-                        monitoringEnabled = doc.getBoolean("monitoringEnabled") ?: true,
+                        monitoringEnabled = getMonitoringStatus(
+                            SafeZone(
+                                id = doc.id,
+                                name = doc.getString("name") ?: "",
+                                childId = doc.getString("childId") ?: "",
+                                scheduleAlwaysOn = doc.getBoolean("scheduleAlwaysOn") ?: true,
+                                scheduleDays = (doc.get("scheduleDays") as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+                                scheduleStart = doc.getString("scheduleStart") ?: "08:00",
+                                scheduleEnd = doc.getString("scheduleEnd") ?: "20:00",
+                                monitoringEnabled = doc.getBoolean("monitoringEnabled") ?: true
+                            )
+                        ) == "Active now",
                         lat = doc.getDouble("lat") ?: 0.0,
                         lng = doc.getDouble("lng") ?: 0.0,
                         scheduleAlwaysOn = doc.getBoolean("scheduleAlwaysOn") ?: true,
@@ -302,5 +313,31 @@ class SafeZoneRepository(
             .addOnFailureListener {
                 onResult(null)
             }
+    }
+    fun getMonitoringStatus(zone: SafeZone): String {
+        if (!zone.monitoringEnabled) return "Disabled"
+        if (zone.scheduleAlwaysOn) return "Active now"
+
+        val now = java.util.Calendar.getInstance()
+        val dayName = when (now.get(java.util.Calendar.DAY_OF_WEEK)) {
+            java.util.Calendar.SUNDAY -> "Sun"
+            java.util.Calendar.MONDAY -> "Mon"
+            java.util.Calendar.TUESDAY -> "Tue"
+            java.util.Calendar.WEDNESDAY -> "Wed"
+            java.util.Calendar.THURSDAY -> "Thu"
+            java.util.Calendar.FRIDAY -> "Fri"
+            java.util.Calendar.SATURDAY -> "Sat"
+            else -> ""
+        }
+
+        if (dayName !in zone.scheduleDays) return "Outside schedule"
+
+        val currentMinutes = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        val startParts = zone.scheduleStart.split(":")
+        val endParts = zone.scheduleEnd.split(":")
+        val startMinutes = startParts[0].toInt() * 60 + startParts[1].toInt()
+        val endMinutes = endParts[0].toInt() * 60 + endParts[1].toInt()
+
+        return if (currentMinutes in startMinutes..endMinutes) "Active now" else "Outside schedule"
     }
 }

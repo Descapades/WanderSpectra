@@ -468,6 +468,20 @@ fun SafeZoneSettingsContent(
                         if (success) {
                             val zoneToSend = savedZone ?: zone
 
+                            // Force monitoring ON for linked children if the schedule is active now
+                            if (scheduleStatus(zoneToSend) == "Active now") {
+                                childProfiles
+                                    .filter { zoneToSend.childMonitoring[it.childId] == true }
+                                    .forEach { child ->
+                                        ChildSafeZoneMonitoringRepository().setMonitoring(
+                                            childId = child.childId,
+                                            safeZoneId = zoneToSend.id,
+                                            enabled = true,
+                                            overrideActive = false
+                                        ) { _, _ -> }
+                                    }
+                            }
+
                             // Refresh local fields so the map updates immediately
                             latText = zoneToSend.lat.toString()
                             lngText = zoneToSend.lng.toString()
@@ -643,4 +657,19 @@ fun SafeZoneMap(
             )
         }
     }
+}
+private fun scheduleStatus(zone: SafeZone): String {
+    if (zone.scheduleAlwaysOn) return "Active now"
+    val dayName = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+        java.util.Calendar.SUNDAY -> "Sun"
+        java.util.Calendar.MONDAY -> "Mon"
+        java.util.Calendar.TUESDAY -> "Tue"
+        java.util.Calendar.WEDNESDAY -> "Wed"
+        java.util.Calendar.THURSDAY -> "Thu"
+        java.util.Calendar.FRIDAY -> "Fri"
+        java.util.Calendar.SATURDAY -> "Sat"
+        else -> ""
+    }
+    if (!zone.scheduleDays.contains(dayName)) return "Outside schedule"
+    return "Active now"
 }
